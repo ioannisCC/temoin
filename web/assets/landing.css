@@ -9,10 +9,10 @@
 
 :root {
   color-scheme: light;
-  --paper: #F5F4F2;
+  --paper: #F3EEE2; /* cream paper (owner, 2026-12-17) */
   --blue: #2435F4;
-  --grey: #E6E6DC;
-  --ink: #15171F; /* running text and headlines: a blue-black, so the blue is kept for what matters */
+  --grey: #E8E0CE;
+  --ink: #2435F4; /* all text in the one blue, on cream (owner's call) */
   --display: "Fraunces", Georgia, "Times New Roman", serif;
   --sans: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;

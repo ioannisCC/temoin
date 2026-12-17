@@ -24,7 +24,7 @@ from temoin.log import emit
 from temoin.service import UPLOAD_TEXT, Temoin, UploadRefusal
 
 WEB: Final = Path(__file__).resolve().parents[2] / "web"
-ASSET_V: Final = "7"  # bump on every visible change: new bytes, new URL
+ASSET_V: Final = "8"  # bump on every visible change: new bytes, new URL
 
 CSP: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
@@ -60,7 +60,7 @@ def shell(
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(description)}">
 
-<meta name="theme-color" content="#F5F4F2">
+<meta name="theme-color" content="#F3EEE2">
 <link rel="icon" href="/assets/brand/favicon.svg?v={ASSET_V}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png?v={ASSET_V}">
 <link rel="preload" href="/assets/fonts/Fraunces.woff2" as="font" type="font/woff2" crossorigin>
