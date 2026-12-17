@@ -9,13 +9,14 @@ reference, scratch/landing/research/decisions.json).
 from __future__ import annotations
 
 import json
+import math
 from typing import Any, Final
 
 from starlette.requests import Request
 from starlette.responses import Response
 from starlette.routing import BaseRoute, Route
 
-from temoin.brand import wordmark
+from temoin.brand import seal_o, wordmark
 from temoin.contracts import REASON_TEXT
 from temoin.service import Temoin
 from temoin.web import WEB, e, shell
@@ -29,6 +30,77 @@ FAKES: Final[list[tuple[str, str, str]]] = [
     ("Filmed screen", "A phone films a laptop playing an old take", "screen_replay"),
     ("Two takes stitched", "The code from one take, the action from another", "not_one_take"),
 ]
+
+
+# -- fake signatures: each fake on the same motion-over-sound timeline as the evidence panel, drawn here ----------
+SIG_W: Final = 320
+SIG_H: Final = 96
+SIG_D: Final = 8.0
+
+
+def _bump(t: float, c: float, w: float) -> float:
+    return math.exp(-((t - c) ** 2) / (2 * w * w))
+
+
+def _motion(t: float, kind: str) -> float:
+    rest = 0.05 + 0.03 * abs(math.sin(t * 9.1) * math.sin(t * 2.3))
+    if kind in ("staged_scene", "sound_without_motion"):
+        return rest
+    carry = 0.18 + 0.12 * math.sin((t - 1.6) * 2.2) if 1.6 < t < 4.3 else 0.0
+    if kind == "not_one_take" and t >= 2.6:
+        carry = 0.34 if 2.6 <= t < 4.3 else carry  # the second take starts mid-reach
+    return min(1.0, rest + carry + 0.85 * _bump(t, 4.45, 0.22))
+
+
+def _sound(t: float, kind: str) -> float:
+    room = 0.04 + 0.05 * abs(math.sin(t * 23.7) * math.cos(t * 5.1))
+    code = 0.38 + 0.12 * abs(math.sin(t * 31)) if 0.9 < t < 1.55 else 0.0
+    thud = 0.0 if kind == "staged_scene" else 0.95 * _bump(t, 4.62, 0.06)
+    return min(1.0, room + code + thud)
+
+
+# (where the mark goes in seconds, its label): the moment each fake gives itself away
+SIG_MARK: Final[dict[str, tuple[float, str]]] = {
+    "staged_scene": (0.0, "in the bin at 0.0 s"),
+    "sound_without_motion": (4.62, "a thud, nothing moves"),
+    "wrong_code": (1.2, "“maple eight”, not this task's"),
+    "reused_clip": (6.2, "same bytes as an earlier task"),
+    "screen_replay": (6.2, "a screen in view"),
+    "not_one_take": (2.6, "a cut at 2.6 s"),
+}
+
+
+def _sx(t: float) -> float:
+    return t / SIG_D * SIG_W
+
+
+def signature(kind: str) -> str:
+    mid = SIG_H / 2
+    pts = " ".join(f"{_sx(i / 80 * SIG_D):.1f},{mid - 2 - _motion(i / 80 * SIG_D, kind) * (mid - 8):.1f}" for i in range(81))
+    motion = f'<polygon class="sig-motion" points="0,{mid - 2} {pts} {SIG_W},{mid - 2}"/>'
+    bars = "".join(
+        f'<rect class="sig-sound" x="{_sx((i + 0.5) * SIG_D / 64) - 1.4:.1f}" y="{mid + 2}" width="2.8" '
+        f'height="{max(1.5, _sound((i + 0.5) * SIG_D / 64, kind) * (mid - 8)):.1f}"/>'
+        for i in range(64)
+    )
+    extra = ""
+    if kind == "reused_clip":
+        ghost = " ".join(
+            f"{_sx(i / 80 * SIG_D) + 5:.1f},{mid - 8 - _motion(i / 80 * SIG_D, kind) * (mid - 8):.1f}" for i in range(81)
+        )
+        extra = f'<polyline class="sig-ghost" points="{ghost}"/>'
+    if kind == "screen_replay":
+        extra = f'<rect class="sig-screen" x="{_sx(0.6):.1f}" y="6" width="{_sx(6.8):.1f}" height="{SIG_H - 12}" rx="4"/>'
+    if kind == "not_one_take":
+        extra = f'<rect class="sig-cut" x="{_sx(2.6) - 3:.1f}" y="0" width="6" height="{SIG_H}"/>'
+    at, _ = SIG_MARK[kind]
+    mx = max(1.5, min(SIG_W - 1.5, _sx(at)))
+    mark = f'<line class="sig-mark" x1="{mx:.1f}" y1="4" x2="{mx:.1f}" y2="{SIG_H - 4}"/><circle class="sig-dot" cx="{mx:.1f}" cy="5" r="4"/>'
+    return (
+        f'<svg class="sig-svg" viewBox="0 0 {SIG_W} {SIG_H}" preserveAspectRatio="none" aria-hidden="true" focusable="false">'
+        f"{motion}{bars}{extra}{mark}</svg>"
+    )
+
 
 QUESTIONS: Final[list[tuple[str, str]]] = [
     ("What does the worker need?", "A phone with a browser. No app, no account."),
@@ -82,7 +154,10 @@ def page(app: Temoin) -> str:
     f = facts()
     url = f"{app.cfg.public_url}/mcp"
     fakes = "".join(
-        f'<li class="row"><h3>{e(t)}</h3><p>{e(what)}</p><p class="data refusal">{e(code)}</p></li>' for t, what, code in FAKES
+        f'<li class="sig"><div class="sig-plot">{signature(code)}<span class="sig-label">{e(SIG_MARK[code][1])}</span></div>'
+        f"<h3>{e(t)}</h3><p>{e(what)}</p>"
+        f'<p class="sig-verdict"><span class="sig-word">Unverified</span><span class="data">{e(code)}</span></p></li>'
+        for t, what, code in FAKES
     )
     questions = "".join(f'<li class="row qa"><h3>{e(q)}</h3><p>{e(a)}</p></li>' for q, a in QUESTIONS)
     tested = f.get("tested_clients") or []
@@ -122,17 +197,12 @@ def page(app: Temoin) -> str:
 </section>
 
 <section class="section wrap" id="why" aria-labelledby="why-h">
-  <div class="head-row"><h2 id="why-h">Agents now pay people for real-world work</h2><p>The money moves on proof. Témoin is the witness in between.</p></div>
-  <div class="panels panels-even">
-    <div class="panel"><h3>The agent hires</h3><p>Someone drops the parcel, presses the button, closes the box. The agent never sees it happen.</p></div>
-    <div class="panel"><h3>The proof is weak</h3><p>A photo of the end state is easy to stage, and last week's photo is easy to send again.</p></div>
-    <div class="panel panel-wide"><h3>Témoin witnesses</h3><p>One clip with a one-time spoken code. Confirmed, your agent pays. Unverified, the money waits.</p></div>
-  </div>
+  <h2 class="statement" id="why-h" data-statement>Agents now pay people for real-world work. <span class="statement-soft">The work happens out of sight, and the money moves on proof. A photo is easy to stage and easy to send twice.</span> <mark><span class="statement-lead"><span class="statement-seal">{seal_o("why")}</span>Témoin</span> is the witness in between.</mark></h2>
 </section>
 
 <section class="section wrap" id="fakes" aria-labelledby="fakes-h">
-  <div class="head-row"><h2 id="fakes-h">Every fake gets its own reason</h2><p>Seven checks run on every clip. Astra describes what it sees and hears; code decides. Each fake below fails one, and your agent can quote why.</p></div>
-  <ul class="rows">{fakes}</ul>
+  <div class="head-row"><h2 id="fakes-h">Every fake gets its own reason</h2><p>Seven checks run on every clip. Each fake leaves a mark on the timeline, fails one check, and comes back with a reason your agent can quote.</p></div>
+  <ul class="sigs">{fakes}</ul>
 </section>
 
 <section class="section wrap" id="how" aria-labelledby="how-h">

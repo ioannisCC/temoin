@@ -102,27 +102,37 @@
       for (const [at, s] of EVENTS) if (t >= at) text = s;
       if (now && now.textContent !== text) now.textContent = text;
     };
+    let auto = !reduce; // plays itself while on screen, until the reader takes over
+    let visible = false;
+    let again = 0;
     const stop = () => { if (playing) cancelAnimationFrame(playing); playing = 0; if (playBtn) { playBtn.textContent = "Play"; playBtn.setAttribute("aria-pressed", "false"); } };
+    const takeOver = () => { auto = false; clearTimeout(again); };
+    const autoplay = () => { if (auto && visible && !playing) { show(0); play(); } };
     const play = () => {
       if (playing) return stop();
       if (t >= D - 0.05) show(0);
       let last = performance.now();
       if (playBtn) { playBtn.textContent = "Pause"; playBtn.setAttribute("aria-pressed", "true"); }
-      const step = (n) => { show(t + (n - last) / 1000); last = n; if (t < D) playing = requestAnimationFrame(step); else stop(); };
+      const step = (n) => {
+        show(t + (n - last) / 1000); last = n;
+        if (t < D) playing = requestAnimationFrame(step);
+        else { stop(); if (auto) again = setTimeout(autoplay, 1600); }
+      };
       playing = requestAnimationFrame(step);
     };
     const fromPointer = (ev) => { const r = plot.getBoundingClientRect(); show(((ev.clientX - r.left) / r.width) * D); };
     if (plot) {
-      plot.addEventListener("pointerdown", (ev) => { stop(); plot.setPointerCapture(ev.pointerId); fromPointer(ev); });
+      plot.addEventListener("pointerdown", (ev) => { takeOver(); stop(); plot.setPointerCapture(ev.pointerId); fromPointer(ev); });
       plot.addEventListener("pointermove", (ev) => { if (plot.hasPointerCapture(ev.pointerId)) fromPointer(ev); });
       plot.addEventListener("keydown", (ev) => {
         const k = { ArrowRight: 0.1, ArrowLeft: -0.1, PageUp: 1, PageDown: -1 }[ev.key];
-        if (k !== undefined) { ev.preventDefault(); stop(); show(t + k); }
+        if (k !== undefined) { ev.preventDefault(); takeOver(); stop(); show(t + k); }
         else if (ev.key === "Home") { ev.preventDefault(); show(0); }
         else if (ev.key === "End") { ev.preventDefault(); show(D); }
       });
     }
     panel.querySelectorAll("[data-t]").forEach((b) => b.addEventListener("click", () => {
+      takeOver();
       stop();
       const target = Number(b.getAttribute("data-t"));
       if (reduce) return show(target);
@@ -131,8 +141,15 @@
       const glide = (n) => { const k = ease((n - t0) / 450); show(from + (target - from) * k); if (k < 1) requestAnimationFrame(glide); };
       requestAnimationFrame(glide);
     }));
-    if (playBtn) playBtn.addEventListener("click", play);
+    if (playBtn) playBtn.addEventListener("click", () => { takeOver(); play(); });
     show(0);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((seen) => {
+        visible = seen.some((s) => s.isIntersecting);
+        if (visible) autoplay();
+        else if (auto && playing) stop();
+      }, { threshold: 0.5 }).observe(panel);
+    }
   }
 
   // -- copy the endpoint -------------------------------------------------------------------------------------------
@@ -219,4 +236,16 @@
   };
   window.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
   bar.addEventListener("focusin", () => bar.classList.remove("is-hidden"));
+})();
+
+// The statement's last line is marked in blue once, as it comes into view. Without this script it shows marked.
+(() => {
+  "use strict";
+  const st = document.querySelector("[data-statement]");
+  if (!st || !("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  st.setAttribute("data-armed", "");
+  const io = new IntersectionObserver((seen) => {
+    if (seen.some((s) => s.isIntersecting)) { setTimeout(() => st.classList.add("in"), 250); io.disconnect(); }
+  }, { threshold: 0.6 });
+  io.observe(st);
 })();
