@@ -4,9 +4,15 @@
   "phase_date": "18 December 2026",
   "pricing_now": "Free while we launch",
   "pricing_later": "Later: one price per checked clip, whatever the verdict. Announced here first.",
-  "sealed": null,
-  "tokens_per_check": null,
-  "usd_per_check": null,
+  "sealed": {
+    "correct": 6,
+    "total": 8,
+    "false_confirms": 1,
+    "run": "2026-12-17T21:59:46Z",
+    "note": "Stock footage, a synthetic voice, sounds added by hand. The false confirm: a sheet of paper read as a flat carton. Two ring-box checks stopped before a report; one of them is counted right only because of that."
+  },
+  "tokens_per_check": 15388,
+  "usd_per_check": 0.13,
   "tested_clients": [],
   "example_task_id": null,
   "repo": "https://github.com/ioannisCC/temoin"

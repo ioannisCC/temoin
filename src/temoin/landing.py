@@ -133,6 +133,9 @@ def _measured(f: dict[str, Any]) -> str:
             f'<p class="figure">{e(sealed["correct"])} of {e(sealed["total"])} right</p>'
             f"<p>On the sealed test, run once. False confirms: {e(sealed['false_confirms'])}.</p>"
         )
+        if sealed.get("note"):
+            out += f'<p class="measured-note">{e(sealed["note"])}</p>'
+
     else:
         out = '<p class="figure">Before launch</p><p>The sealed test runs once, on clips it was never tuned on.</p>'
     cost, tokens = f.get("usd_per_check"), f.get("tokens_per_check")
@@ -245,9 +248,9 @@ def page(app: Temoin) -> str:
 <section class="section wrap" id="today" aria-labelledby="today-h">
   <div class="head-row"><h2 id="today-h">Where it stands</h2><p>{e(f.get("phase", "Launch build"))}, {e(f.get("phase_date", ""))}. Open source.</p></div>
   <div class="panels">
-    <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, three tools</li><li>A track record for each worker</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
+    <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, three tools</li><li>Your agent's record with each worker</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
     <div class="panel panel-wide"><h3>Measured</h3>{_measured(f)}</div>
-    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payment released on confirmed</li><li>Any task you can film</li><li>Live video</li></ul></div>
+    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payment released on confirmed</li><li>A record the worker carries to every agent</li><li>Any task you can film</li><li>Live video</li></ul></div>
   </div>
 </section>
 
@@ -257,7 +260,7 @@ def page(app: Temoin) -> str:
     <p class="vision-lede">Agents will hire people for more and more of the work they can't do themselves. We want every one of those jobs to end in a receipt the agent can trust before it pays.</p>
     <ol class="road" data-road>
       <li class="road-now"><span class="road-when">Today</span><h3>The witness</h3><p>One clip, one spoken code, a verdict to the second.</p></li>
-      <li class="road-now"><span class="road-when">Today</span><h3>A track record</h3><p>Receipts add up for each worker, so good work gets trusted and paid faster.</p></li>
+      <li class="road-now"><span class="road-when">Today</span><h3>A track record</h3><p>Every verdict adds to your agent's record with that worker, so good work gets trusted faster.</p></li>
       <li><span class="road-when">Next</span><h3>Pay on the receipt</h3><p>A confirmed verdict releases the agent's payment.</p></li>
       <li><span class="road-when">Later</span><h3>Any job you can film</h3><p>Deliveries, repairs, inspections. Live video when the job is worth more.</p></li>
     </ol>
