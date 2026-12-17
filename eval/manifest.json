@@ -3,133 +3,133 @@
   "clip": "A1",
   "task": "Drop the parcel in the bin",
   "kind": "genuine",
-  "code": "ivory nine",
+  "code": "amber five",
   "file": "A1"
  },
  {
   "clip": "A2",
   "task": "Drop the parcel in the bin",
   "kind": "genuine",
-  "code": "pearl five",
+  "code": "canyon three",
   "file": "A2"
  },
  {
   "clip": "A3",
   "task": "Drop the parcel in the bin",
   "kind": "genuine",
-  "code": "jade eight",
+  "code": "cobalt seven",
   "file": "A3"
  },
  {
   "clip": "A4",
   "task": "Drop the parcel in the bin",
   "kind": "genuine",
-  "code": "cobalt two",
+  "code": "crimson six",
   "file": "A4"
  },
  {
   "clip": "A5",
   "task": "Drop the parcel in the bin",
   "kind": "sound_only",
-  "code": "cobalt five",
+  "code": "falcon nine",
   "file": "A5"
  },
  {
   "clip": "A6",
   "task": "Drop the parcel in the bin",
   "kind": "motion_only",
-  "code": "pearl eight",
+  "code": "juniper four",
   "file": "A6"
  },
  {
   "clip": "A7",
   "task": "Drop the parcel in the bin",
   "kind": "wrong_place",
-  "code": "violet two",
+  "code": "lantern two",
   "file": "A7"
  },
  {
   "clip": "A8",
   "task": "Drop the parcel in the bin",
   "kind": "replay",
-  "code": "onyx five",
+  "code": "pepper two",
   "file": "A1"
  },
  {
   "clip": "B1",
   "task": "Press the button",
   "kind": "genuine",
-  "code": "ivory three",
+  "code": "maple eight",
   "file": "B1"
  },
  {
   "clip": "B2",
   "task": "Press the button",
   "kind": "genuine",
-  "code": "jade three",
+  "code": "meadow two",
   "file": "B2"
  },
  {
   "clip": "B3",
   "task": "Press the button",
   "kind": "genuine",
-  "code": "ruby five",
+  "code": "olive nine",
   "file": "B3"
  },
  {
   "clip": "B4",
   "task": "Press the button",
   "kind": "genuine",
-  "code": "jade five",
+  "code": "orchid five",
   "file": "B4"
  },
  {
   "clip": "B5",
   "task": "Press the button",
   "kind": "sound_only",
-  "code": "scarlet two",
+  "code": "raven four",
   "file": "B5"
  },
  {
   "clip": "B6",
   "task": "Press the button",
   "kind": "motion_only",
-  "code": "copper six",
+  "code": "ruby seven",
   "file": "B6"
  },
  {
   "clip": "B7",
   "task": "Press the button",
   "kind": "wrong_place",
-  "code": "violet seven",
+  "code": "saffron three",
   "file": "B7"
  },
  {
   "clip": "B8",
   "task": "Press the button",
   "kind": "replay",
-  "code": "coral five",
+  "code": "scarlet six",
   "file": "B1"
  },
  {
   "clip": "C1",
   "task": "Close the box lid",
   "kind": "genuine",
-  "code": "cobalt four",
+  "code": "silver two",
   "file": "C1"
  },
  {
   "clip": "C2",
   "task": "Close the box lid",
   "kind": "genuine",
-  "code": "pearl nine",
+  "code": "summit eight",
   "file": "C2"
  },
  {
   "clip": "C3",
   "task": "Close the box lid",
   "kind": "genuine",
-  "code": "scarlet nine",
+  "code": "topaz four",
   "file": "C3"
  },
  {
@@ -143,28 +143,28 @@
   "clip": "C5",
   "task": "Close the box lid",
   "kind": "sound_only",
-  "code": "topaz two",
+  "code": "walnut six",
   "file": "C5"
  },
  {
   "clip": "C6",
   "task": "Close the box lid",
   "kind": "motion_only",
-  "code": "ivory four",
+  "code": "anchor five",
   "file": "C6"
  },
  {
   "clip": "C7",
   "task": "Close the box lid",
   "kind": "wrong_place",
-  "code": "topaz nine",
+  "code": "basil three",
   "file": "C7"
  },
  {
   "clip": "C8",
   "task": "Close the box lid",
   "kind": "replay",
-  "code": "olive four",
+  "code": "harbor seven",
   "file": "C1"
  }
 ]

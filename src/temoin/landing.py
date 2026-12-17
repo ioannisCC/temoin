@@ -92,11 +92,11 @@ def page(app: Temoin) -> str:
     repo = e(f.get("repo", ""))
 
     return f"""<a class="skip" href="#main">Skip to the page</a>
-<header class="nav wrap">
+<header class="nav-bar" data-nav><div class="nav wrap">
   <a href="/" class="home-link">{wordmark("nav", small=True)}</a>
   <nav aria-label="Sections"><a href="#how">How it works</a><a href="#evidence">Evidence</a><a href="#today">Today</a><a href="#vision">Vision</a></nav>
   <a class="btn btn-small" href="#connect">Connect your agent</a>
-</header>
+</div></header>
 <main id="main">
 <section class="hero wrap" aria-labelledby="h1">
   <div class="hero-grid">
@@ -176,7 +176,6 @@ def page(app: Temoin) -> str:
     <div class="panel panel-wide"><h3>Measured</h3>{_measured(f)}</div>
     <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payment released on confirmed</li><li>A track record for each worker</li><li>Any task you can film</li><li>Live video</li></ul></div>
   </div>
-  <div class="price"><p class="price-now">{e(f.get("pricing_now", ""))}</p><p>{e(f.get("pricing_later", ""))}</p></div>
 </section>
 
 <section class="section wrap" id="vision" aria-labelledby="vision-h">
@@ -189,7 +188,6 @@ def page(app: Temoin) -> str:
       <li><span class="road-when">Then</span><h3>A track record</h3><p>Receipts add up for each worker, so good work gets trusted and paid faster.</p></li>
       <li><span class="road-when">Later</span><h3>Any job you can film</h3><p>Deliveries, repairs, inspections. Live video when the job is worth more.</p></li>
     </ol>
-    <p class="vision-note">Today is live. The rest is designed, not built.</p>
   </div>
 </section>
 
@@ -204,11 +202,11 @@ def page(app: Temoin) -> str:
       <span>MCP endpoint</span>
       <p class="data endpoint-url" id="endpoint">{e(url)}</p>
       <button class="btn btn-paper" type="button" data-copy="endpoint">Copy endpoint</button>
-      <ul class="endpoint-links">
+      <ul class="endpoint-tools">
         <li class="data">create_task(description, window_minutes)</li>
         <li class="data">get_verdict(task_id, wait)</li>
-        <li><a href="/llms.txt">llms.txt</a></li><li><a href="{repo}">Source on GitHub</a></li>
       </ul>
+      <ul class="endpoint-links"><li><a href="/llms.txt">llms.txt</a></li><li><a href="{repo}">Source on GitHub</a></li></ul>
     </div>
   </div>
 </section>

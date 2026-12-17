@@ -12,6 +12,7 @@ Costs tokens: about 20k input tokens per clip (~$0.16 at $8 per 1M) before re-re
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import sys
 import time
@@ -39,7 +40,8 @@ def find(folder: Path, stem: str) -> Path | None:
 async def one(row: dict[str, str], src: Path, astra: Astra, cache: Path, gate: asyncio.Semaphore) -> dict[str, Any]:
     async with gate:
         started = time.monotonic()
-        norm = cache / f"{row['file']}.mp4"
+        digest = hashlib.sha256(src.read_bytes()).hexdigest()[:16]  # keyed by content: a rebuilt clip is never served stale
+        norm = cache / f"{row['file']}-{digest}.mp4"
         meta = await media.probe(norm) if norm.exists() else await media.normalise(src, norm)
         result = await astra.check(norm, meta, row["task"])
         d = decide(result.observation, code=row["code"], reads=result.reads, duration_s=meta.duration_s, has_audio=meta.has_audio)

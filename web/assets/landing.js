@@ -202,3 +202,21 @@
   }, { threshold: 0.4 });
   io.observe(road);
 })();
+
+// The nav bar hides while you scroll down and returns when you scroll up, or when a key moves focus into it.
+(() => {
+  "use strict";
+  const bar = document.querySelector("[data-nav]");
+  if (!bar) return;
+  let last = window.scrollY;
+  let queued = false;
+  const update = () => {
+    queued = false;
+    const y = window.scrollY;
+    if (y < 80 || y < last - 4) bar.classList.remove("is-hidden");
+    else if (y > last + 4 && !bar.contains(document.activeElement)) bar.classList.add("is-hidden");
+    last = y;
+  };
+  window.addEventListener("scroll", () => { if (!queued) { queued = true; requestAnimationFrame(update); } }, { passive: true });
+  bar.addEventListener("focusin", () => bar.classList.remove("is-hidden"));
+})();

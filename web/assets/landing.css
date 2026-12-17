@@ -31,7 +31,7 @@ body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-a
 a { color: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--blue); outline-offset: 3px; border-radius: 4px; }
-.band :focus-visible, .case-panel :focus-visible, .endpoint :focus-visible, .price :focus-visible { outline-color: var(--paper); }
+.band :focus-visible, .case-panel :focus-visible, .endpoint :focus-visible { outline-color: var(--paper); }
 h1, h2, h3, p, ul, ol, dl, dd, figure, pre { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 
@@ -149,12 +149,12 @@ h3 { font: 600 20px/1.3 var(--sans); }
 .chip:active { transform: scale(0.97); }
 
 
-/* today and the price */
+/* where it stands */
 .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--col-gap); }
 .panel { background: var(--grey); border-radius: var(--radius); padding: clamp(20px, 2.4vw, 32px); display: grid; gap: 12px; align-content: start; min-width: 0; }
 .panel-wide { background: var(--blue); color: var(--paper); }
 .panels-even { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.panel > p { font-size: 17px; line-height: 1.5; }
+.panel > p:not(.figure) { font-size: 17px; line-height: 1.5; }
 .footer-line { font: 700 22px/1.2 var(--display); margin: 0; flex: 1 1 auto; }
 .plain { display: grid; gap: 10px; }
 .plain li { padding-left: 18px; position: relative; }
@@ -163,9 +163,6 @@ h3 { font: 600 20px/1.3 var(--sans); }
 .numbered li { padding-left: 28px; }
 .numbered li::before { counter-increment: n; content: counter(n); width: auto; height: auto; background: none; top: 0; font: 600 15px/1.5 var(--mono); }
 .figure { font: 700 clamp(36px, 3.6vw, 48px)/1 var(--display); letter-spacing: -0.01em; }
-.price { margin-top: var(--col-gap); background: var(--blue); color: var(--paper); border-radius: var(--radius); padding: clamp(22px, 2.6vw, 36px); display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--col-gap); row-gap: 12px; align-items: baseline; }
-.price-now { grid-column: 1 / span 6; font: 700 clamp(28px, 2.9vw, 36px)/1.15 var(--display); }
-.price > p:not(.price-now) { grid-column: 7 / span 6; }
 
 /* connect */
 .connect { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--col-gap); row-gap: 32px; align-items: start; }
@@ -174,7 +171,8 @@ h3 { font: 600 20px/1.3 var(--sans); }
 .endpoint { grid-column: 7 / span 6; background: var(--blue); color: var(--paper); border-radius: var(--radius); padding: clamp(22px, 2.6vw, 32px); display: grid; gap: 16px; min-width: 0; }
 .endpoint-url { font-size: 15px; word-break: break-all; }
 .endpoint .btn { justify-self: start; }
-.endpoint-links { display: grid; gap: 10px; margin-top: 8px; }
+.endpoint-tools { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.endpoint-links { list-style: none; margin: 0; display: flex; flex-wrap: wrap; gap: 10px 28px; margin-top: 10px; padding-top: 18px; border-top: 1.5px solid currentColor; font-size: 16px; font-weight: 600; }
 
 /* footer */
 .footer { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 18px 32px; padding-block: var(--section-gap) calc(env(safe-area-inset-bottom, 0px) + 40px); }
@@ -188,7 +186,6 @@ h3 { font: 600 20px/1.3 var(--sans); }
   .row h3, .row > p, .row > .refusal, .row.qa h3, .row.qa > p { grid-column: 1 / -1; justify-self: start; }
   .steps, .code, .case-panel, .case-text, .connect-text, .endpoint { grid-column: 1 / -1; }
   .panels { grid-template-columns: 1fr; }
-  .price > .price-now, .price > p:not(.price-now) { grid-column: 1 / -1; }
   .band-status { margin-left: 0; flex-basis: 100%; order: 3; }
 }
 /* phone */
@@ -214,7 +211,6 @@ h3 { font: 600 20px/1.3 var(--sans); }
 .road-when { font: 600 15px/1.2 var(--sans); }
 .road h3 { font: 700 24px/1.15 var(--display); }
 .road p { font-size: 16px; line-height: 1.5; }
-.vision-note { font-size: 15px; }
 .road[data-armed]::before { transform: scaleX(0); }
 .road[data-armed] li::before { transform: scale(0); }
 .road[data-armed].in::before { transform: scaleX(1); }
@@ -231,6 +227,9 @@ h3 { font: 600 20px/1.3 var(--sans); }
   .road li::before { left: -34px; top: 4px; }
 }
 
+/* the bar stays at the top: it slides away while you read down and comes back as soon as you scroll up */
+.nav-bar { position: sticky; top: 0; z-index: 50; background: var(--paper); transition: transform 300ms cubic-bezier(.2, .7, .2, 1); will-change: transform; }
+.nav-bar.is-hidden { transform: translateY(-100%); }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   *, *::before, *::after { transition: none !important; animation: none !important; }

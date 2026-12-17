@@ -1,0 +1,2 @@
+2026-12-17T21:06:30+00:00 sealed A1 A3 A7 B1 B5 B6 C1 C8
+2026-12-17T21:40:54+00:00 rebuilt in place (same ids, new codes; Codex clip review); no sealed result seen yet. sha256: A1=74c5f1f5c70861d2 A3=e98447a961859543 A7=bfe5df03eb39ba47 B1=2fef03ed5d2f8e54 B5=abc8a53581f0df4c B6=8b08e51015ec12b0 C1=2ad409cdb4ded301
