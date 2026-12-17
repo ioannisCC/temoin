@@ -24,7 +24,7 @@ from temoin.log import emit
 from temoin.service import UPLOAD_TEXT, Temoin, UploadRefusal
 
 WEB: Final = Path(__file__).resolve().parents[2] / "web"
-ASSET_V: Final = "5"  # bump on every visible change: new bytes, new URL
+ASSET_V: Final = "7"  # bump on every visible change: new bytes, new URL
 
 CSP: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
@@ -48,6 +48,7 @@ def shell(
     status: int = 200,
     css: tuple[str, ...] = ("temoin.css",),
     description: str = "Témoin checks real-world work happened before your agent pays.",
+    head: str = "",
 ) -> HTMLResponse:
     js = f'<script src="/assets/{script}?v={ASSET_V}" defer></script>' if script else ""
     sheets = "".join(f'<link rel="stylesheet" href="/assets/{c}?v={ASSET_V}">' for c in css)
@@ -58,12 +59,12 @@ def shell(
 <meta name="description" content="{e(description)}">
 <meta property="og:title" content="{e(title)}">
 <meta property="og:description" content="{e(description)}">
-<meta property="og:image" content="/assets/brand/og-image.png">
+
 <meta name="theme-color" content="#F5F4F2">
 <link rel="icon" href="/assets/brand/favicon.svg?v={ASSET_V}" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png?v={ASSET_V}">
 <link rel="preload" href="/assets/fonts/Fraunces.woff2" as="font" type="font/woff2" crossorigin>
-{sheets}{js}
+{head}{sheets}{js}
 </head><body class="{e(page)}">{body}</body></html>"""
     return HTMLResponse(
         doc,

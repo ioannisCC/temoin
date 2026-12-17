@@ -104,8 +104,43 @@ def result(text: str, body: dict[str, Any], *, error: bool = False) -> CallToolR
     )
 
 
-def refusal(code: str, reason: str, next_step: str) -> CallToolResult:
-    return result(f"{reason} {next_step}", {"ok": False, "refusal": code, "reason": reason, "next_step": next_step}, error=True)
+Answer = tuple[str, dict[str, Any], bool]  # the text, the structured body, whether it is a refusal
+
+
+def _refused(code: str, reason: str, next_step: str) -> Answer:
+    return f"{reason} {next_step}", {"ok": False, "refusal": code, "reason": reason, "next_step": next_step}, True
+
+
+async def answer_tool(app: Temoin, name: str, args: dict[str, Any], *, client: str) -> Answer | None:
+    """One call path for every protocol (MCP, A2A, WebMCP through MCP): None means no such tool."""
+    if name == "create_task":
+        try:
+            a = CreateTaskArgs.model_validate(args)
+        except ValidationError:
+            return _refused(
+                "input_invalid",
+                "description must be 3 to 200 characters; window_minutes 5 to 1440.",
+                "Fix the arguments and call again.",
+            )
+        try:
+            t = await app.create_task(a)
+        except Busy:
+            return _refused("busy", "Every spoken code is in use by an open task.", "Try again in a few minutes.")
+        emit("tool.called", {"tool": "create_task", "task_id": t.task_id, "client": client})
+        return created_text(t), {"ok": True, **t.model_dump(), "mode": app.mode}, False
+    if name == "get_verdict":
+        try:
+            g = GetVerdictArgs.model_validate(args)
+        except ValidationError:
+            return _refused(
+                "input_invalid", "task_id must be the id create_task returned.", "Call get_verdict with that task_id."
+            )
+        v = await (app.wait_for(g.task_id) if g.wait else app.view(g.task_id))
+        if v is None:
+            return _refused("not_found", "No task with that id.", "Call create_task to start one.")
+        emit("tool.called", {"tool": "get_verdict", "task_id": g.task_id, "status": v.status, "client": client})
+        return verdict_text(v), {"ok": True, **v.model_dump()}, False
+    return None
 
 
 def build_server(app: Temoin) -> Server[Any]:
@@ -116,35 +151,11 @@ def build_server(app: Temoin) -> Server[Any]:
         return ListToolsResult(tools=TOOLS)
 
     async def on_call_tool(ctx: ServerRequestContext[Any], params: CallToolRequestParams) -> CallToolResult:
-        args = dict(params.arguments or {})
-        if params.name == "create_task":
-            try:
-                a = CreateTaskArgs.model_validate(args)
-            except ValidationError:
-                return refusal(
-                    "input_invalid",
-                    "description must be 3 to 200 characters; window_minutes 5 to 1440.",
-                    "Fix the arguments and call again.",
-                )
-            try:
-                t = await app.create_task(a)
-            except Busy:
-                return refusal("busy", "Every spoken code is in use by an open task.", "Try again in a few minutes.")
-            emit("tool.called", {"tool": "create_task", "task_id": t.task_id})
-            return result(created_text(t), {"ok": True, **t.model_dump(), "mode": app.mode})
-        if params.name == "get_verdict":
-            try:
-                g = GetVerdictArgs.model_validate(args)
-            except ValidationError:
-                return refusal(
-                    "input_invalid", "task_id must be the id create_task returned.", "Call get_verdict with that task_id."
-                )
-            v = await (app.wait_for(g.task_id) if g.wait else app.view(g.task_id))
-            if v is None:
-                return refusal("not_found", "No task with that id.", "Call create_task to start one.")
-            emit("tool.called", {"tool": "get_verdict", "task_id": g.task_id, "status": v.status})
-            return result(verdict_text(v), {"ok": True, **v.model_dump()})
-        raise MCPError(code=INVALID_PARAMS, message="Unknown tool.")
+        found = await answer_tool(app, params.name, dict(params.arguments or {}), client="mcp")
+        if found is None:
+            raise MCPError(code=INVALID_PARAMS, message="Unknown tool.")
+        text, body, refused = found
+        return result(text, body, error=refused)
 
     async def on_list_resources(ctx: ServerRequestContext[Any], params: PaginatedRequestParams | None) -> ListResourcesResult:
         return ListResourcesResult(resources=[cards.resource(app.cfg.public_url)])

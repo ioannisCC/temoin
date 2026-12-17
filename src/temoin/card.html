@@ -6,11 +6,12 @@
 <meta name="color-scheme" content="light">
 <style>
   /* Le o: paper, one blue, warm grey panels. Fraunces speaks, Instrument Sans works, JetBrains Mono measures. */
-  :root { color-scheme: light; --ground: #F5F4F2; --ink: #2435F4; --raised: #E6E6DC;
+  :root { color-scheme: light; --ground: #F5F4F2; --ink: #2435F4; --text: #15171F; --raised: #E6E6DC;
     --display: "Fraunces", Georgia, serif; --sans: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
     --mono: "JetBrains Mono", ui-monospace, Menlo, monospace; }
   html, body { margin: 0; background: transparent; }
-  body { font: 400 15px/1.45 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  body { font: 400 15px/1.45 var(--sans); color: var(--text); -webkit-font-smoothing: antialiased; }
+  .mark, .at, .unverified .word { color: var(--ink); }
   .sheet { background: var(--ground); border-radius: 10px; padding: 20px 22px 18px; border: 1.5px solid var(--ink); }
   .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
   .mark { display: inline-flex; align-items: baseline; font: 700 26px/1 var(--display); letter-spacing: -.01em; }

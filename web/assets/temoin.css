@@ -11,7 +11,8 @@
   --ground: #F5F4F2;
   --raised: #E6E6DC;
   --ink: #2435F4;
-  --muted: #2435F4;
+  --text: #15171F; /* running text: blue-black; the blue marks what matters */
+  --muted: #15171F;
   --line: #E6E6DC;
   --line-strong: #2435F4;
   --confirmed: #2435F4;
@@ -28,7 +29,7 @@
 
 * { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
-body { margin: 0; background: var(--ground); color: var(--ink); font: 400 16px/1.5 var(--sans); font-stretch: 100%; -webkit-font-smoothing: antialiased; min-height: 100dvh; }
+body { margin: 0; background: var(--ground); color: var(--text); font: 400 16px/1.5 var(--sans); font-stretch: 100%; -webkit-font-smoothing: antialiased; min-height: 100dvh; }
 a { color: inherit; }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 4px; }
@@ -115,8 +116,10 @@ main { width: var(--shell); margin: 0 auto; padding: calc(env(safe-area-inset-to
 .legend .src { flex-basis: 100%; font-size: 12px; }
 .readlist { list-style: none; padding: 0; margin: 14px 0 0; font: 400 13px/1.9 var(--mono); }
 .readlist li { display: grid; grid-template-columns: 9em 7em auto; }
-.home .task { font-size: clamp(44px, 9vw, 120px); max-width: 12ch; }
 
 @media (max-width: 760px) { .stage { grid-template-columns: 1fr; } .clip { max-height: 64vh; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: 1ms !important; transition-duration: 1ms !important; } }
 .kicker .id { text-transform: none; letter-spacing: 0.04em; }
+
+.wordmark, .verdict .at, .check .t, .tl text.t-evidence { color: var(--ink); }
+.verdict.unverified .word { color: var(--ink); }

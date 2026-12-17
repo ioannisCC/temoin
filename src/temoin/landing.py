@@ -12,26 +12,13 @@ import json
 from typing import Any, Final
 
 from starlette.requests import Request
-from starlette.responses import PlainTextResponse, Response
+from starlette.responses import Response
 from starlette.routing import BaseRoute, Route
 
 from temoin.brand import wordmark
 from temoin.contracts import CHECK_LABEL, REASON_TEXT, CheckName
 from temoin.service import Temoin
 from temoin.web import WEB, e, shell
-
-LLMS: Final = """# Témoin
-
-> Checks, from a short phone clip, that a real-world task actually happened before an agent pays for it.
-
-MCP server (Streamable HTTP, no auth): {url}/mcp
-
-- create_task(description, window_minutes=30) -> task_id, code, capture_url, expires_at
-- get_verdict(task_id, wait=false) -> status, verdict (confirmed | unverified), evidence_s, reason, checks, reads
-
-The worker films the task in one take on capture_url and says the spoken code first. GPT-6.3 Astra reads the clip's
-frames and sound on one timeline; code decides the verdict from what it reports. Release payment only on confirmed.
-"""
 
 # The fakes a photo check lets through, each with the refusal Témoin returns (keys are contracts.ReasonCode).
 FAKES: Final[list[tuple[str, str, str]]] = [
@@ -133,22 +120,21 @@ def page(app: Temoin) -> str:
     <h1 id="h1">A witness for the work your agent pays for</h1>
     <div class="hero-side">
       <p class="lede">Before your agent pays for work in the real world, Témoin checks the proof. One clip, one spoken code, a verdict to the second.</p>
-      <div class="actions"><a class="btn" href="#connect">Connect your agent</a><a class="text-link" href="#evidence">See a verdict</a></div>
     </div>
   </div>
   <figure class="band" id="band" aria-label="A clip read as nine scan lines. GPT-6.3 Astra reads the whole clip, then the two seconds around the drop. At 4.6 seconds the parcel is seen landing and heard, so the lines are cut there: confirmed.">
-    <div class="band-top"><span class="band-task">Drop the parcel in the bin</span><span class="band-status data" aria-hidden="true">GPT-6.3 Astra · 2 reads · 7 of 7 checks</span><button class="replay" type="button" hidden>Replay</button></div>
+    <div class="band-top"><span class="band-task">Drop the parcel in the bin</span><span class="band-status meta" aria-hidden="true">Read by GPT-6.3 Astra · 2 reads · 7 of 7 checks</span><button class="replay" type="button" hidden>Replay</button></div>
     <div class="strip">
       {stripes}
       <span class="read-2" aria-hidden="true"></span>
       <span class="head" aria-hidden="true"></span>
-      <span class="mark mark-code" aria-hidden="true"><span class="data"><span class="when">00:01.1 </span>“amber four”</span></span>
+      <span class="mark mark-code" aria-hidden="true"><span class="meta"><span class="when">1.1 s </span>“amber four”</span></span>
       <span class="cut" aria-hidden="true"></span>
       <span class="cut-line" aria-hidden="true"></span>
       <span class="cut-dot" aria-hidden="true"></span>
     </div>
     <div class="ticks" aria-hidden="true">{ticks}</div>
-    <figcaption class="band-verdict"><span class="verdict-word">Confirmed</span><span class="data">00:04.6 · seen and heard</span></figcaption>
+    <figcaption class="band-verdict"><span class="verdict-word">Confirmed</span><span class="meta">at 4.6 s, seen and heard</span></figcaption>
   </figure>
 </section>
 
@@ -177,7 +163,7 @@ def page(app: Temoin) -> str:
       <p>The evidence page plays the clip and draws what Témoin measured. Drag the timeline, or jump to the moment that decided it.</p>
     </div>
     <div class="case-panel" data-evidence>
-      <div class="ev-top"><span>Example clip</span><span class="data ev-clock">00:00.0</span></div>
+      <div class="ev-top"><span>Example clip</span><span class="meta ev-clock">0.0 s</span></div>
       <div class="ev-plot" role="slider" tabindex="0" aria-label="Clip timeline, 0 to 8 seconds" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" aria-valuetext="0.0 seconds">
         <svg class="ev-svg" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"></svg>
         <span class="ev-mark ev-code" aria-hidden="true"></span>
@@ -186,7 +172,7 @@ def page(app: Temoin) -> str:
       </div>
       <div class="ev-legend"><span>Motion</span><span>Sound</span></div>
       <p class="ev-now" aria-live="polite">The bin, and a hand holding the parcel above it.</p>
-      <div class="ev-buttons"><button type="button" class="chip" data-t="1.1">The code · 00:01.1</button><button type="button" class="chip" data-t="4.6">The evidence · 00:04.6</button><button type="button" class="chip" data-play>Play</button></div>
+      <div class="ev-buttons"><button type="button" class="chip" data-t="1.1">The code, 1.1 s</button><button type="button" class="chip" data-t="4.6">The evidence, 4.6 s</button><button type="button" class="chip" data-play>Play</button></div>
     </div>
   </div>
 </section>
@@ -236,9 +222,39 @@ def page(app: Temoin) -> str:
 </main>
 <footer class="footer wrap">
   <a href="/" class="home-link">{wordmark("foot", small=True)}</a>
-  <span class="label">VU · ENTENDU · CERTIFIÉ</span>
   <span class="footer-links"><a href="/llms.txt">llms.txt</a><a href="{repo}">GitHub</a><span>Built with GPT-6.3 Astra</span></span>
 </footer>"""
+
+
+def seo_head(base: str) -> str:
+    """Search and share tags, the structured data, and links an agent can follow to the machine-readable twins."""
+    base = base.rstrip("/")
+    ld = {
+        "@context": "https://schema.org",
+        "@type": "SoftwareApplication",
+        "name": "Témoin",
+        "applicationCategory": "DeveloperApplication",
+        "operatingSystem": "Any (MCP over HTTP)",
+        "description": "Checks real-world work happened before your agent pays: one clip, one spoken code, "
+        "GPT-6.3 Astra watching and listening, a verdict to the second.",
+        "url": f"{base}/",
+        "image": f"{base}/assets/brand/og-image.png",
+        "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+        "sameAs": [facts().get("repo", "")],
+    }
+    data = json.dumps(ld, ensure_ascii=False).replace("</", "<\\/")
+    return (
+        f'<link rel="canonical" href="{e(base)}/">'
+        f'<meta property="og:type" content="website"><meta property="og:url" content="{e(base)}/">'
+        f'<meta property="og:image" content="{e(base)}/assets/brand/og-image.png">'
+        '<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">'
+        '<meta name="twitter:card" content="summary_large_image">'
+        f'<meta name="twitter:image" content="{e(base)}/assets/brand/og-image.png">'
+        '<link rel="alternate" type="text/plain" title="llms.txt" href="/llms.txt">'
+        '<link rel="alternate" type="application/json" title="A2A agent card" href="/.well-known/agent-card.json">'
+        '<link rel="alternate" type="application/mcp-server-card+json" title="MCP server card" href="/mcp/server-card">'
+        f'<script type="application/ld+json">{data}</script>'
+    )
 
 
 def routes(app: Temoin) -> list[BaseRoute]:
@@ -249,11 +265,9 @@ def routes(app: Temoin) -> list[BaseRoute]:
             script="landing.js",
             page="landing",
             css=("landing.css",),
+            head=seo_head(app.cfg.public_url),
             description="Témoin checks real-world work happened before your agent pays: one clip, one spoken code, "
             "GPT-6.3 Astra watching and listening, a verdict at the second.",
         )
 
-    async def llms(request: Request) -> Response:
-        return PlainTextResponse(LLMS.format(url=app.cfg.public_url))
-
-    return [Route("/", home, methods=["GET", "HEAD"]), Route("/llms.txt", llms, methods=["GET"])]
+    return [Route("/", home, methods=["GET", "HEAD"])]

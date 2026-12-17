@@ -32,8 +32,8 @@
       set("--dot", span(t, 4150, 4400));
       set("--v", span(t, 4400, 4900));
       if (status) {
-        status.textContent = t < 2250 ? "Read 1 of 2 · whole clip · 2 frames a second, with sound"
-          : t < 3600 ? "Read 2 of 2 · 3.6 to 5.6 s · 8 frames a second, with sound"
+        status.textContent = t < 2250 ? "Read 1 of 2 · the whole clip, with sound"
+          : t < 3600 ? "Read 2 of 2 · 3.6 to 5.6 s, up close"
           : t < 4400 ? "Deciding · 7 checks" : final;
       }
     };
@@ -96,8 +96,7 @@
     const show = (v) => {
       t = clamp(v, 0, D);
       panel.style.setProperty("--t", t.toFixed(3));
-      const secs = t.toFixed(1).padStart(4, "0");
-      if (clock) clock.textContent = `00:${secs}`;
+      if (clock) clock.textContent = `${t.toFixed(1)} s`;
       if (plot) { plot.setAttribute("aria-valuenow", t.toFixed(1)); plot.setAttribute("aria-valuetext", `${t.toFixed(1)} seconds`); }
       let text = EVENTS[0][1];
       for (const [at, s] of EVENTS) if (t >= at) text = s;
@@ -146,4 +145,48 @@
     if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done("Copied"), select);
     else select();
   }));
+})();
+
+// WebMCP: the two tools for a browser agent on this page (navigator.modelContext, Chrome's early preview). Nothing
+// happens in a browser without it. Each call goes to this site's own MCP endpoint, the same path every client uses.
+(() => {
+  "use strict";
+  const mc = typeof navigator !== "undefined" ? navigator.modelContext : undefined;
+  if (!mc || (typeof mc.registerTool !== "function" && typeof mc.provideContext !== "function")) return;
+  let n = 0;
+  const call = (name) => async (args) => {
+    try {
+      const r = await fetch("/mcp", {
+        method: "POST",
+        credentials: "omit",
+        headers: { "content-type": "application/json", accept: "application/json, text/event-stream", "mcp-protocol-version": "2025-06-18" },
+        body: JSON.stringify({ jsonrpc: "2.0", id: ++n, method: "tools/call", params: { name, arguments: args || {} } }),
+        signal: AbortSignal.timeout ? AbortSignal.timeout(30000) : undefined,
+      });
+      const body = await r.json();
+      const result = body && body.result;
+      if (!result) return { content: [{ type: "text", text: "Témoin could not answer that call." }], isError: true };
+      return { content: result.content || [], isError: !!result.isError };
+    } catch (e) {
+      return { content: [{ type: "text", text: "Témoin could not be reached. Try again in a minute." }], isError: true };
+    }
+  };
+  const tools = [
+    {
+      name: "temoin_create_task",
+      description: "Start a check of a physical task a person will do, before an agent pays them. Returns a one-time spoken code and a capture link for the worker.",
+      inputSchema: { type: "object", properties: { description: { type: "string", minLength: 3, maxLength: 200 }, window_minutes: { type: "integer", minimum: 5, maximum: 1440 } }, required: ["description"] },
+      annotations: { readOnlyHint: false },
+      execute: call("create_task"),
+    },
+    {
+      name: "temoin_get_verdict",
+      description: "Read a task's verdict: confirmed or unverified, the evidence second and the reason. Pass wait true while it is checking.",
+      inputSchema: { type: "object", properties: { task_id: { type: "string" }, wait: { type: "boolean" } }, required: ["task_id"] },
+      annotations: { readOnlyHint: true },
+      execute: call("get_verdict"),
+    },
+  ];
+  if (typeof mc.registerTool === "function") tools.forEach((t) => { try { mc.registerTool(t); } catch (e) { /* already registered */ } });
+  else mc.provideContext({ tools });
 })();

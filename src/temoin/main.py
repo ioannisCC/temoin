@@ -19,6 +19,7 @@ from starlette.routing import BaseRoute, Mount
 from temoin import landing, web
 from temoin.astra import Astra
 from temoin.config import Settings, from_env
+from temoin.discovery import Discovery
 from temoin.fixtures import FakeChecker
 from temoin.log import emit
 from temoin.mcp_server import build_server
@@ -85,7 +86,7 @@ def app(settings: Settings | None = None, checker: Checker | None = None) -> Sta
         await temoin.drain()
         store.close()
 
-    routes: list[BaseRoute] = [*landing.routes(temoin), *web.routes(temoin), Mount("/", app=mcp_app)]
+    routes: list[BaseRoute] = [*landing.routes(temoin), *Discovery(temoin).routes(), *web.routes(temoin), Mount("/", app=mcp_app)]
     starlette = Starlette(routes=routes, lifespan=lifespan)
     starlette.state.temoin = temoin
     return starlette
