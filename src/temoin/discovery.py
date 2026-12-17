@@ -71,7 +71,7 @@ PUSH: Final = frozenset(
     }
 )
 SKILLS: Final = {t.name: t for t in TOOLS}
-TASK_ID: Final = re.compile(r"\bt_[A-Za-z0-9_-]{8,32}\b")
+TASK_ID: Final = re.compile(r"(?<![A-Za-z0-9_-])t_[A-Za-z0-9_-]{8,32}(?![A-Za-z0-9_-])")  # ids may end in - or _
 
 
 class _Error(Exception):

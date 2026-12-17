@@ -8,12 +8,12 @@
 
 :root {
   color-scheme: light;
-  --ground: #F3EEE2;
-  --raised: #E8E0CE;
+  --ground: #DDD4C5;
+  --raised: #E8E1D4;
   --ink: #2435F4;
   --text: #2435F4;
   --muted: #2435F4;
-  --line: #E8E0CE;
+  --line: #E8E1D4;
   --line-strong: #2435F4;
   --confirmed: #2435F4;
   --unverified: #2435F4;

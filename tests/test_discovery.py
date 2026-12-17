@@ -46,6 +46,12 @@ async def test_a2a_opens_a_task_from_text_and_reads_it_back_by_id(tmp_path: Path
         opened = (await c.post("/a2a", headers=A2A, json=send("Drop the parcel in the bin"))).json()
         body = opened["result"]["message"]["parts"][1]["data"]
         assert body["skill"] == "create_task" and body["ok"] and body["code"]
+        from temoin.discovery import ask_of
+
+        for tail in ("-?", "_.", "x"):  # an id that ends in - or _ is read whole
+            assert ask_of({"messageId": "m", "role": "ROLE_USER", "parts": [{"text": f"see t_abcdefgh{tail}"}]})[1][
+                "task_id"
+            ].startswith("t_abcdefgh")
         read = (await c.post("/a2a", headers=A2A, json=send(f"what about {body['task_id']}?"))).json()
         assert read["result"]["message"]["parts"][1]["data"]["status"] == "awaiting_clip"
         by_data = (await c.post("/a2a", headers=A2A, json=send(data={"skill": "get_verdict", "task_id": body["task_id"]}))).json()

@@ -18,7 +18,7 @@ Challenge (Product Hunt): build Thu 17 Dec 15:45 → launch scheduled by Fri 18 
 | `eval/` | The test protocol (`SHOOT.md`), the manifest, the seal and the eval runner. Footage stays local (`footage/`, `sealed/`). |
 | `docs/refs/`, the brief, `PROJECT_LOG.md`, `scratch/` | Local only, never in git. Check a claim against its source before it carries a decision. |
 
-Brand: the owner's Le o kit. Paper `#F5F4F2`, one blue `#2435F4`, warm grey `#E6E6DC` for panels; Fraunces speaks,
+Brand: the owner's Le o kit on the board-14 paper. Paper `#DDD4C5`, one blue `#2435F4` for every word, panels `#E8E1D4`; Fraunces speaks,
 Instrument Sans works, JetBrains Mono only for machine values. No grey text, no tints, no second colour. Copy is short
 and plain: no eyebrow labels, no walls of text.
 
