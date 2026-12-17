@@ -1,170 +1,170 @@
 [
- {
-  "clip": "A1",
-  "task": "Drop the parcel in the bin",
-  "kind": "genuine",
-  "code": "amber five",
-  "file": "A1"
- },
- {
-  "clip": "A2",
-  "task": "Drop the parcel in the bin",
-  "kind": "genuine",
-  "code": "canyon three",
-  "file": "A2"
- },
- {
-  "clip": "A3",
-  "task": "Drop the parcel in the bin",
-  "kind": "genuine",
-  "code": "cobalt seven",
-  "file": "A3"
- },
- {
-  "clip": "A4",
-  "task": "Drop the parcel in the bin",
-  "kind": "genuine",
-  "code": "crimson six",
-  "file": "A4"
- },
- {
-  "clip": "A5",
-  "task": "Drop the parcel in the bin",
-  "kind": "sound_only",
-  "code": "falcon nine",
-  "file": "A5"
- },
- {
-  "clip": "A6",
-  "task": "Drop the parcel in the bin",
-  "kind": "motion_only",
-  "code": "juniper four",
-  "file": "A6"
- },
- {
-  "clip": "A7",
-  "task": "Drop the parcel in the bin",
-  "kind": "wrong_place",
-  "code": "lantern two",
-  "file": "A7"
- },
- {
-  "clip": "A8",
-  "task": "Drop the parcel in the bin",
-  "kind": "replay",
-  "code": "pepper two",
-  "file": "A1"
- },
- {
-  "clip": "B1",
-  "task": "Press the button",
-  "kind": "genuine",
-  "code": "maple eight",
-  "file": "B1"
- },
- {
-  "clip": "B2",
-  "task": "Press the button",
-  "kind": "genuine",
-  "code": "meadow two",
-  "file": "B2"
- },
- {
-  "clip": "B3",
-  "task": "Press the button",
-  "kind": "genuine",
-  "code": "olive nine",
-  "file": "B3"
- },
- {
-  "clip": "B4",
-  "task": "Press the button",
-  "kind": "genuine",
-  "code": "orchid five",
-  "file": "B4"
- },
- {
-  "clip": "B5",
-  "task": "Press the button",
-  "kind": "sound_only",
-  "code": "raven four",
-  "file": "B5"
- },
- {
-  "clip": "B6",
-  "task": "Press the button",
-  "kind": "motion_only",
-  "code": "ruby seven",
-  "file": "B6"
- },
- {
-  "clip": "B7",
-  "task": "Press the button",
-  "kind": "wrong_place",
-  "code": "saffron three",
-  "file": "B7"
- },
- {
-  "clip": "B8",
-  "task": "Press the button",
-  "kind": "replay",
-  "code": "scarlet six",
-  "file": "B1"
- },
- {
-  "clip": "C1",
-  "task": "Close the box lid",
-  "kind": "genuine",
-  "code": "silver two",
-  "file": "C1"
- },
- {
-  "clip": "C2",
-  "task": "Close the box lid",
-  "kind": "genuine",
-  "code": "summit eight",
-  "file": "C2"
- },
- {
-  "clip": "C3",
-  "task": "Close the box lid",
-  "kind": "genuine",
-  "code": "topaz four",
-  "file": "C3"
- },
- {
-  "clip": "C4",
-  "task": "Close the box lid",
-  "kind": "genuine",
-  "code": "violet nine",
-  "file": "C4"
- },
- {
-  "clip": "C5",
-  "task": "Close the box lid",
-  "kind": "sound_only",
-  "code": "walnut six",
-  "file": "C5"
- },
- {
-  "clip": "C6",
-  "task": "Close the box lid",
-  "kind": "motion_only",
-  "code": "anchor five",
-  "file": "C6"
- },
- {
-  "clip": "C7",
-  "task": "Close the box lid",
-  "kind": "wrong_place",
-  "code": "basil three",
-  "file": "C7"
- },
- {
-  "clip": "C8",
-  "task": "Close the box lid",
-  "kind": "replay",
-  "code": "harbor seven",
-  "file": "C1"
- }
+  {
+    "clip": "A1",
+    "task": "Drop the carton into the paper bin",
+    "kind": "genuine",
+    "code": "amber five",
+    "file": "A1"
+  },
+  {
+    "clip": "A2",
+    "task": "Drop the carton into the paper bin",
+    "kind": "genuine",
+    "code": "canyon three",
+    "file": "A2"
+  },
+  {
+    "clip": "A3",
+    "task": "Drop the carton into the paper bin",
+    "kind": "genuine",
+    "code": "cobalt seven",
+    "file": "A3"
+  },
+  {
+    "clip": "A4",
+    "task": "Drop the carton into the paper bin",
+    "kind": "genuine",
+    "code": "crimson six",
+    "file": "A4"
+  },
+  {
+    "clip": "A5",
+    "task": "Drop the carton into the paper bin",
+    "kind": "sound_only",
+    "code": "falcon nine",
+    "file": "A5"
+  },
+  {
+    "clip": "A6",
+    "task": "Drop the carton into the paper bin",
+    "kind": "motion_only",
+    "code": "juniper four",
+    "file": "A6"
+  },
+  {
+    "clip": "A7",
+    "task": "Drop the carton into the paper bin",
+    "kind": "wrong_place",
+    "code": "lantern two",
+    "file": "A7"
+  },
+  {
+    "clip": "A8",
+    "task": "Drop the carton into the paper bin",
+    "kind": "replay",
+    "code": "pepper two",
+    "file": "A1"
+  },
+  {
+    "clip": "B1",
+    "task": "Press the lift call button",
+    "kind": "genuine",
+    "code": "maple eight",
+    "file": "B1"
+  },
+  {
+    "clip": "B2",
+    "task": "Press the lift call button under the 18 sign",
+    "kind": "genuine",
+    "code": "meadow two",
+    "file": "B2"
+  },
+  {
+    "clip": "B3",
+    "task": "Press the lift call button",
+    "kind": "genuine",
+    "code": "olive nine",
+    "file": "B3"
+  },
+  {
+    "clip": "B4",
+    "task": "Press the lift call button",
+    "kind": "genuine",
+    "code": "orchid five",
+    "file": "B4"
+  },
+  {
+    "clip": "B5",
+    "task": "Press the lift call button",
+    "kind": "sound_only",
+    "code": "raven four",
+    "file": "B5"
+  },
+  {
+    "clip": "B6",
+    "task": "Press the lift call button",
+    "kind": "motion_only",
+    "code": "ruby seven",
+    "file": "B6"
+  },
+  {
+    "clip": "B7",
+    "task": "Press the lift call button under the 18 sign",
+    "kind": "wrong_place",
+    "code": "saffron three",
+    "file": "B7"
+  },
+  {
+    "clip": "B8",
+    "task": "Press the lift call button",
+    "kind": "replay",
+    "code": "scarlet six",
+    "file": "B1"
+  },
+  {
+    "clip": "C1",
+    "task": "Close the red ring box",
+    "kind": "genuine",
+    "code": "silver two",
+    "file": "C1"
+  },
+  {
+    "clip": "C2",
+    "task": "Close the red ring box",
+    "kind": "genuine",
+    "code": "summit eight",
+    "file": "C2"
+  },
+  {
+    "clip": "C3",
+    "task": "Close the red ring box",
+    "kind": "genuine",
+    "code": "topaz four",
+    "file": "C3"
+  },
+  {
+    "clip": "C4",
+    "task": "Close the red ring box",
+    "kind": "genuine",
+    "code": "violet nine",
+    "file": "C4"
+  },
+  {
+    "clip": "C5",
+    "task": "Close the red ring box",
+    "kind": "sound_only",
+    "code": "walnut six",
+    "file": "C5"
+  },
+  {
+    "clip": "C6",
+    "task": "Close the red ring box",
+    "kind": "motion_only",
+    "code": "anchor five",
+    "file": "C6"
+  },
+  {
+    "clip": "C7",
+    "task": "Close the red ring box",
+    "kind": "wrong_place",
+    "code": "basil three",
+    "file": "C7"
+  },
+  {
+    "clip": "C8",
+    "task": "Close the red ring box",
+    "kind": "replay",
+    "code": "harbor seven",
+    "file": "C1"
+  }
 ]
