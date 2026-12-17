@@ -13,7 +13,7 @@ import unicodedata
 from collections.abc import Collection
 from typing import Final, Literal
 
-# Two lists of words that sound unlike each other in a noisy room: 32 x 8 = 256 codes. No two open tasks share one
+# Two lists of words that sound unlike each other in a noisy room: 32 x 8 recognised, 25 x 8 = 200 handed out. No two open tasks share one
 # (service.create_task redraws), and the task's window bounds how long a code is worth anything.
 WORDS: Final[tuple[str, ...]] = (
     "amber", "anchor", "basil", "birch", "canyon", "cobalt", "copper", "coral",
@@ -22,6 +22,11 @@ WORDS: Final[tuple[str, ...]] = (
     "saffron", "scarlet", "silver", "summit", "thistle", "topaz", "violet", "walnut",
 )  # fmt: skip
 NUMBERS: Final[tuple[str, ...]] = ("two", "three", "four", "five", "six", "seven", "eight", "nine")
+# Recognised in a transcript (so an old clip's code is still caught as the wrong one), but never handed out: each was
+# misheard in testing ("pearl" as "bell", "jade" as "J", "copper six" as "top proceedings", "ivory four" as "I worry
+# for") or sounds like common words ("onyx", "thistle", "coral").
+UNCLEAR: Final[frozenset[str]] = frozenset({"jade", "pearl", "copper", "ivory", "onyx", "thistle", "coral"})
+ISSUED: Final[tuple[str, ...]] = tuple(w for w in WORDS if w not in UNCLEAR)  # 25 words x 8 numbers = 200 codes
 _DIGITS: Final = {str(i): w for i, w in enumerate(("zero", "one", *NUMBERS))}
 
 Match = Literal["heard", "wrong_code", "several_codes", "not_heard"]
@@ -29,7 +34,7 @@ Match = Literal["heard", "wrong_code", "several_codes", "not_heard"]
 
 def new_code(taken: Collection[str] = ()) -> str | None:
     """A fresh code such as "amber four", from the platform CSPRNG, unlike every code in `taken`; None if all are."""
-    free = [f"{w} {n}" for w in WORDS for n in NUMBERS if f"{w} {n}" not in taken]
+    free = [f"{w} {n}" for w in ISSUED for n in NUMBERS if f"{w} {n}" not in taken]
     return secrets.choice(free) if free else None
 
 

@@ -51,8 +51,9 @@ def test_a_transcript_must_hold_exactly_the_tasks_code() -> None:
 
 
 def test_new_codes_avoid_every_open_one() -> None:
-    every = {f"{w} {n}" for w in codes.WORDS for n in codes.NUMBERS}
-    assert len(every) == 256
+    every = {f"{w} {n}" for w in codes.ISSUED for n in codes.NUMBERS}
+    assert len(every) == 200 and not any(w in codes.UNCLEAR for w in codes.ISSUED)
+    assert codes.match(CODE, "pearl five")[0] == "wrong_code"  # an unclear word is never issued, still recognised
     last = sorted(every)[0]
     assert codes.new_code(every - {last}) == last
     assert codes.new_code(every) is None
