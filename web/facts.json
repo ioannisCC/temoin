@@ -1,0 +1,13 @@
+{
+  "_what": "Launch facts the home page shows. Edit here, not in code. null means not measured yet: the page says so.",
+  "phase": "Launch build",
+  "phase_date": "18 December 2026",
+  "pricing_now": "Free while we launch",
+  "pricing_later": "Later: one price per checked clip, whatever the verdict. Announced here first.",
+  "sealed": null,
+  "tokens_per_check": null,
+  "usd_per_check": null,
+  "tested_clients": [],
+  "example_task_id": null,
+  "repo": "https://github.com/ioannisCC/temoin"
+}

@@ -17,13 +17,14 @@ from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 
 from temoin import media
+from temoin.brand import wordmark
 from temoin.config import VERSION
 from temoin.contracts import VerdictView
 from temoin.log import emit
 from temoin.service import UPLOAD_TEXT, Temoin, UploadRefusal
 
 WEB: Final = Path(__file__).resolve().parents[2] / "web"
-ASSET_V: Final = "4"  # bump on every visible change: new bytes, new URL
+ASSET_V: Final = "5"  # bump on every visible change: new bytes, new URL
 
 CSP: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
@@ -38,15 +39,31 @@ def e(s: object) -> str:
 REFUSAL_STATUS: Final[dict[str, int]] = {"not_found": 404, "expired": 410, "has_clip": 409, "too_large": 413, "busy": 429}
 
 
-def shell(title: str, body: str, *, script: str | None = None, page: str = "", status: int = 200) -> HTMLResponse:
+def shell(
+    title: str,
+    body: str,
+    *,
+    script: str | None = None,
+    page: str = "",
+    status: int = 200,
+    css: tuple[str, ...] = ("temoin.css",),
+    description: str = "Témoin checks real-world work happened before your agent pays.",
+) -> HTMLResponse:
     js = f'<script src="/assets/{script}?v={ASSET_V}" defer></script>' if script else ""
+    sheets = "".join(f'<link rel="stylesheet" href="/assets/{c}?v={ASSET_V}">' for c in css)
     doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>{e(title)}</title>
-<meta name="color-scheme" content="dark light">
-<link rel="icon" href="/assets/mark.svg?v={ASSET_V}" type="image/svg+xml">
-<link rel="stylesheet" href="/assets/temoin.css?v={ASSET_V}">{js}
+<meta name="description" content="{e(description)}">
+<meta property="og:title" content="{e(title)}">
+<meta property="og:description" content="{e(description)}">
+<meta property="og:image" content="/assets/brand/og-image.png">
+<meta name="theme-color" content="#F5F4F2">
+<link rel="icon" href="/assets/brand/favicon.svg?v={ASSET_V}" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/brand/apple-touch-icon.png?v={ASSET_V}">
+<link rel="preload" href="/assets/fonts/Fraunces.woff2" as="font" type="font/woff2" crossorigin>
+{sheets}{js}
 </head><body class="{e(page)}">{body}</body></html>"""
     return HTMLResponse(
         doc,
@@ -177,7 +194,7 @@ def routes(app: Temoin) -> list[BaseRoute]:
             return shell("Témoin", '<main class="capture"><p class="word">This link is not valid.</p></main>', page="capture")
         v = app.view_of(row)
         body = f"""<main class="capture" data-task="{e(task_id)}" data-k="{e(token)}" data-status="{e(v.status)}">
-<header class="brand"><a href="/" class="wordmark">Témoin</a><span class="mode">{e(v.mode)}</span></header>
+<header class="brand"><a href="/" class="home-link">{wordmark("p", small=True)}</a><span class="mode">{e(v.mode)}</span></header>
 <p class="kicker">Your task</p>
 <h1 class="task">{e(row.description)}</h1>
 <div class="say"><p class="kicker">Say this on camera first</p><p class="code">{e(row.code)}</p></div>
@@ -255,7 +272,7 @@ def routes(app: Temoin) -> list[BaseRoute]:
             else '<div class="clip empty">No clip yet</div>'
         )
         body = f"""<main class="evidence verdict-{e(v.verdict or v.status)}" data-task="{e(v.task_id)}" data-status="{e(v.status)}">
-<header class="brand"><a href="/" class="wordmark">Témoin</a><span class="mode">{e(v.mode)}</span></header>
+<header class="brand"><a href="/" class="home-link">{wordmark("p", small=True)}</a><span class="mode">{e(v.mode)}</span></header>
 <p class="kicker">Task <span class="id">{e(v.task_id)}</span></p>
 <h1 class="task">{e(v.description)}</h1>
 <div class="stage"><figure class="player">{player}<div class="scrub" aria-hidden="true"></div></figure>

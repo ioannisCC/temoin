@@ -16,7 +16,7 @@ from mcp import types
 
 EXTENSION: Final = "io.modelcontextprotocol/ui"
 MIME: Final = "text/html;profile=mcp-app"
-VERSION: Final = 1
+VERSION: Final = 2
 URI: Final = f"ui://temoin/verdict-v{VERSION}.html"
 ANY_VERSION: Final = re.compile(r"ui://temoin/verdict-v\d+\.html")
 TEMPLATE: Final = (Path(__file__).parent / "card.html").read_text(encoding="utf-8")

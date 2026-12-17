@@ -28,3 +28,10 @@ Development only: ruff, mypy, pytest, pytest-asyncio, uv.
 | FindLand connector (`findland-mcp/mcp-server`, team consent to reuse) | Low-level MCP server wiring, stateless JSON transport, host allow-list, sentence-led result with structuredContent, long-poll status read, Dockerfile shape | `src/temoin/mcp_server.py`, `main.py`, `Dockerfile` |
 | Otty (`genai`, MIT) | Ship script: upload a clean `git archive`, wait for SUCCESS, check live pages | `scripts/ship.sh` |
 | Otty and AGORA | One settings module as the only env reader, one `emit()` log path, refusals as values | `config.py`, `log.py`, `service.py` |
+
+## Brand and landing (2026-12-17)
+
+- **Fraunces, Instrument Sans, JetBrains Mono** (SIL Open Font License 1.1; licences in `web/assets/fonts/OFL-*.txt`), self-hosted from Google Fonts. Chosen by the owner's brand kit "Le o".
+- **Le o brand kit**: the owner's; marks in `web/assets/brand/` are drawn from its geometry. `scripts/build_wordmark.py` outlines the wordmark (fontTools, uharfbuzz).
+- **Layout reference**: the H1DR4 partner page (h1dr4.dev/partners), found with the Taste Engine; pacing only, no code, colours or type taken.
+- **unslop** by Damir Sokolovsky (github.com/heydamir/unslop, CC BY 4.0): its audit list and copy pass guided the landing copy. No code used.

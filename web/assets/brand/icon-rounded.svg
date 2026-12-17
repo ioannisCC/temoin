@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <rect width="120" height="120" rx="28" fill="#2435F4"/>
+  <defs><clipPath id="disc"><circle cx="60" cy="62" r="36"/></clipPath></defs>
+  <g fill="#F5F4F2">
+    <g clip-path="url(#disc)">
+      <rect x="10" y="26" width="56" height="4.5"/><rect x="74" y="26" width="36" height="4.5"/>
+      <rect x="10" y="34" width="56" height="4.5"/><rect x="74" y="34" width="36" height="4.5"/>
+      <rect x="10" y="42" width="56" height="4.5"/><rect x="74" y="42" width="36" height="4.5"/>
+      <rect x="10" y="50" width="56" height="4.5"/><rect x="74" y="50" width="36" height="4.5"/>
+      <rect x="10" y="58" width="56" height="4.5"/><rect x="74" y="58" width="36" height="4.5"/>
+      <rect x="10" y="66" width="56" height="4.5"/><rect x="74" y="66" width="36" height="4.5"/>
+      <rect x="10" y="74" width="56" height="4.5"/><rect x="74" y="74" width="36" height="4.5"/>
+      <rect x="10" y="82" width="56" height="4.5"/><rect x="74" y="82" width="36" height="4.5"/>
+      <rect x="10" y="90" width="56" height="4.5"/><rect x="74" y="90" width="36" height="4.5"/>
+    </g>
+    <rect x="68.8" y="22" width="2.4" height="76"/>
+    <circle cx="70" cy="22" r="4.5"/>
+  </g>
+</svg>

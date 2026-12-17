@@ -1,15 +1,24 @@
-"""The home page and the agent-facing text twin. The full landing page is built last; this holds its place."""
+"""The home page and the agent-facing text twin (llms.txt).
+
+The page's facts come from where they live: refusal reasons and check names from contracts.py, the endpoint from the
+config, and launch facts (phase, pricing, the sealed test, cost per check) from web/facts.json, so the page never
+says a number the run did not produce. Layout: Le o brand kit; pacing from the H1DR4 partner page (Taste Engine
+reference, scratch/landing/research/decisions.json).
+"""
 
 from __future__ import annotations
 
-from typing import Final
+import json
+from typing import Any, Final
 
 from starlette.requests import Request
 from starlette.responses import PlainTextResponse, Response
 from starlette.routing import BaseRoute, Route
 
+from temoin.brand import wordmark
+from temoin.contracts import CHECK_LABEL, REASON_TEXT, CheckName
 from temoin.service import Temoin
-from temoin.web import e, shell
+from temoin.web import WEB, e, shell
 
 LLMS: Final = """# Témoin
 
@@ -24,16 +33,225 @@ The worker films the task in one take on capture_url and says the spoken code fi
 frames and sound on one timeline; code decides the verdict from what it reports. Release payment only on confirmed.
 """
 
+# The fakes a photo check lets through, each with the refusal Témoin returns (keys are contracts.ReasonCode).
+FAKES: Final[list[tuple[str, str, str]]] = [
+    ("Staged scene", "The parcel was in the bin before the clip began", "staged_scene"),
+    ("Dubbed sound", "A thud plays and nothing moves", "sound_without_motion"),
+    ("Old clip, new task", "It carries last week's code", "wrong_code"),
+    ("Same file twice", "One clip, sent to be paid twice", "reused_clip"),
+    ("Filmed screen", "A phone films a laptop playing an old take", "screen_replay"),
+    ("Two takes stitched", "The code from one take, the action from another", "not_one_take"),
+]
+
+# The seven checks in the order verdict.decide() applies them, with the refusals each one can return.
+CHECKS: Final[list[tuple[CheckName, list[str]]]] = [
+    ("code", ["wrong_code", "several_codes", "code_not_heard", "code_after_action"]),
+    ("motion", ["screen_replay", "staged_scene", "sound_without_motion", "no_action"]),
+    ("sound", ["no_sound_track", "motion_without_sound"]),
+    ("same_moment", ["out_of_sync"]),
+    ("right_place", ["wrong_place"]),
+    ("one_take", ["not_one_take"]),
+    ("whole_clip", ["unsure", "coverage_gap"]),
+]
+
+QUESTIONS: Final[list[tuple[str, str]]] = [
+    ("What does the worker need?", "A phone with a browser. No app, no account."),
+    ("Does Astra know the code?", "No. It writes down what it hears, and Témoin compares."),
+    ("What if Astra isn't sure?", "The answer is unverified. Your agent asks for a new take."),
+    ("Why a spoken code?", "It ties the clip to one task. A replayed clip carries the wrong one."),
+    ("Which tasks work?", "Tested: a parcel into a bin, a button press, a box lid. Others run the same checks, untested."),
+    ("What does Témoin keep?", "The clip, Astra's reads and the verdict. There are no accounts."),
+]
+
+for _, _, code in FAKES:
+    assert code in REASON_TEXT, code  # noqa: S101  a renamed reason must fail at import, not show a stale page
+for name, codes_ in CHECKS:
+    assert name in CHECK_LABEL and all(c in REASON_TEXT for c in codes_), name  # noqa: S101
+
+
+def facts() -> dict[str, Any]:
+    try:
+        data: dict[str, Any] = json.loads((WEB / "facts.json").read_text())
+    except (OSError, ValueError):
+        data = {}
+    return data
+
+
+def _measured(f: dict[str, Any]) -> str:
+    sealed = f.get("sealed")
+    if sealed:
+        out = (
+            f'<p class="figure">{e(sealed["correct"])} of {e(sealed["total"])} right</p>'
+            f"<p>On the sealed test, run once. False confirms: {e(sealed['false_confirms'])}.</p>"
+        )
+    else:
+        out = '<p class="figure">Before launch</p><p>The sealed test runs once, on clips it was never tuned on.</p>'
+    cost, tokens = f.get("usd_per_check"), f.get("tokens_per_check")
+    if cost is not None and tokens is not None:
+        out += f'<p class="data">≈ ${e(f"{cost:.2f}")} of model time per clip · {e(f"{tokens:,}")} tokens</p>'
+    return out
+
+
+CODE_PANEL: Final = """<span class="dim">agent  </span>create_task("Drop the parcel in the bin")
+<span class="dim">témoin </span>code        "amber four"
+       capture_url "…/c/t_8Hk2pQwz?k=…"
+
+<span class="dim">worker films one take, Astra reads it twice</span>
+
+<span class="dim">agent  </span>get_verdict("t_8Hk2pQwz")
+<span class="dim">témoin </span>verdict     "confirmed"
+       evidence_s  4.6
+       reads       2"""
+
+
+def page(app: Temoin) -> str:
+    f = facts()
+    url = f"{app.cfg.public_url}/mcp"
+    fakes = "".join(
+        f'<li class="row"><h3>{e(t)}</h3><p>{e(what)}</p><p class="data refusal">{e(code)}</p></li>' for t, what, code in FAKES
+    )
+    checks = "".join(
+        f'<tr><th scope="row">{e(CHECK_LABEL[name])}</th><td class="data">{" · ".join(e(c) for c in refusals)}</td></tr>'
+        for name, refusals in CHECKS
+    )
+    questions = "".join(f'<li class="row qa"><h3>{e(q)}</h3><p>{e(a)}</p></li>' for q, a in QUESTIONS)
+    tested = f.get("tested_clients") or []
+    works = f"Tested with {e(', '.join(tested))}." if tested else "Works with any MCP client."
+    stripes = "".join(f'<span class="stripe" data-i="{i}"></span>' for i in range(9))
+    ticks = "".join(f'<span class="tick" data-s="{s}">{s} s</span>' for s in range(9))
+    repo = e(f.get("repo", ""))
+
+    return f"""<a class="skip" href="#main">Skip to the page</a>
+<header class="nav wrap">
+  <a href="/" class="home-link">{wordmark("nav", small=True)}</a>
+  <nav aria-label="Sections"><a href="#how">How it works</a><a href="#evidence">Evidence</a><a href="#checks">Checks</a><a href="#today">Today</a></nav>
+  <a class="btn btn-small" href="#connect">Connect your agent</a>
+</header>
+<main id="main">
+<section class="hero wrap" aria-labelledby="h1">
+  <div class="hero-grid">
+    <h1 id="h1">A witness for the work your agent pays for</h1>
+    <div class="hero-side">
+      <p class="lede">Before your agent pays for work in the real world, Témoin checks the proof. One clip, one spoken code, a verdict to the second.</p>
+      <div class="actions"><a class="btn" href="#connect">Connect your agent</a><a class="text-link" href="#evidence">See a verdict</a></div>
+    </div>
+  </div>
+  <figure class="band" id="band" aria-label="A clip read as nine scan lines. GPT-6.3 Astra reads the whole clip, then the two seconds around the drop. At 4.6 seconds the parcel is seen landing and heard, so the lines are cut there: confirmed.">
+    <div class="band-top"><span class="band-task">Drop the parcel in the bin</span><span class="band-status data" aria-hidden="true">GPT-6.3 Astra · 2 reads · 7 of 7 checks</span><button class="replay" type="button" hidden>Replay</button></div>
+    <div class="strip">
+      {stripes}
+      <span class="read-2" aria-hidden="true"></span>
+      <span class="head" aria-hidden="true"></span>
+      <span class="mark mark-code" aria-hidden="true"><span class="data"><span class="when">00:01.1 </span>“amber four”</span></span>
+      <span class="cut" aria-hidden="true"></span>
+      <span class="cut-line" aria-hidden="true"></span>
+      <span class="cut-dot" aria-hidden="true"></span>
+    </div>
+    <div class="ticks" aria-hidden="true">{ticks}</div>
+    <figcaption class="band-verdict"><span class="verdict-word">Confirmed</span><span class="data">00:04.6 · seen and heard</span></figcaption>
+  </figure>
+</section>
+
+<section class="section wrap" id="fakes" aria-labelledby="fakes-h">
+  <div class="head-row"><h2 id="fakes-h">Every fake gets its own reason</h2><p>A photo of the end state is easy to stage. These all come back unverified.</p></div>
+  <ul class="rows">{fakes}</ul>
+</section>
+
+<section class="section wrap" id="how" aria-labelledby="how-h">
+  <div class="head-row"><h2 id="how-h">Two calls for your agent, one link for the worker</h2><p>Nothing to install on either side.</p></div>
+  <div class="how">
+    <ol class="steps">
+      <li><h3>Your agent opens a task</h3><p>It gets a one-time code and a link for the worker.</p></li>
+      <li><h3>The worker films one take</h3><p>Says the code, then does the task. Any phone browser.</p></li>
+      <li><h3>Astra watches and listens</h3><p>The whole clip first, then the key two seconds up close. It is never told the code.</p></li>
+      <li><h3>Your agent gets the verdict</h3><p>Confirmed: pay. Unverified: ask for a new take.</p></li>
+    </ol>
+    <pre class="code" aria-label="The two calls and their answers">{CODE_PANEL}</pre>
+  </div>
+</section>
+
+<section class="section wrap" id="evidence" aria-labelledby="evidence-h">
+  <div class="case">
+    <div class="case-text">
+      <h2 id="evidence-h">Every verdict points to its second</h2>
+      <p>The evidence page plays the clip and draws what Témoin measured. Drag the timeline, or jump to the moment that decided it.</p>
+    </div>
+    <div class="case-panel" data-evidence>
+      <div class="ev-top"><span>Example clip</span><span class="data ev-clock">00:00.0</span></div>
+      <div class="ev-plot" role="slider" tabindex="0" aria-label="Clip timeline, 0 to 8 seconds" aria-valuemin="0" aria-valuemax="8" aria-valuenow="0" aria-valuetext="0.0 seconds">
+        <svg class="ev-svg" viewBox="0 0 800 240" preserveAspectRatio="none" aria-hidden="true"></svg>
+        <span class="ev-mark ev-code" aria-hidden="true"></span>
+        <span class="ev-mark ev-hit" aria-hidden="true"><span class="ev-dot"></span></span>
+        <span class="ev-playhead" aria-hidden="true"></span>
+      </div>
+      <div class="ev-legend"><span>Motion</span><span>Sound</span></div>
+      <p class="ev-now" aria-live="polite">The bin, and a hand holding the parcel above it.</p>
+      <div class="ev-buttons"><button type="button" class="chip" data-t="1.1">The code · 00:01.1</button><button type="button" class="chip" data-t="4.6">The evidence · 00:04.6</button><button type="button" class="chip" data-play>Play</button></div>
+    </div>
+  </div>
+</section>
+
+<section class="section wrap" id="checks" aria-labelledby="checks-h">
+  <div class="head-row"><h2 id="checks-h">Seven checks, in order</h2><p>Astra describes, code decides. Any miss means unverified.</p></div>
+  <div class="table-wrap"><table class="checks">
+    <thead><tr><th scope="col">Check</th><th scope="col">Refused as</th></tr></thead>
+    <tbody>{checks}</tbody>
+  </table></div>
+</section>
+
+<section class="section wrap" id="today" aria-labelledby="today-h">
+  <div class="head-row"><h2 id="today-h">Where it stands</h2><p>{e(f.get("phase", "Launch build"))}, {e(f.get("phase_date", ""))}. Open source.</p></div>
+  <div class="panels">
+    <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, two tools</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
+    <div class="panel panel-wide"><h3>Measured</h3>{_measured(f)}</div>
+    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payments</li><li>Worker accounts</li><li>More task types</li><li>Live video</li></ul></div>
+  </div>
+  <div class="price"><p class="price-now">{e(f.get("pricing_now", ""))}</p><p>{e(f.get("pricing_later", ""))}</p></div>
+</section>
+
+<section class="section wrap" id="connect" aria-labelledby="connect-h">
+  <div class="connect">
+    <div class="connect-text">
+      <h2 id="connect-h">Connect your agent</h2>
+      <p>An MCP server. No key, no account. {works}</p>
+      <ol class="plain numbered"><li>Add a custom MCP server</li><li>Paste the endpoint, no auth</li><li>Ask your agent to hire someone and check before paying</li></ol>
+    </div>
+    <div class="endpoint">
+      <span>MCP endpoint</span>
+      <p class="data endpoint-url" id="endpoint">{e(url)}</p>
+      <button class="btn btn-paper" type="button" data-copy="endpoint">Copy endpoint</button>
+      <ul class="endpoint-links">
+        <li class="data">create_task(description, window_minutes)</li>
+        <li class="data">get_verdict(task_id, wait)</li>
+        <li><a href="/llms.txt">llms.txt</a> · <a href="{repo}">Source on GitHub</a></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section wrap" id="questions" aria-labelledby="questions-h">
+  <div class="head-row"><h2 id="questions-h">Questions</h2></div>
+  <ul class="rows">{questions}</ul>
+</section>
+</main>
+<footer class="footer wrap">
+  <a href="/" class="home-link">{wordmark("foot", small=True)}</a>
+  <span class="label">VU · ENTENDU · CERTIFIÉ</span>
+  <span class="footer-links"><a href="/llms.txt">llms.txt</a><a href="{repo}">GitHub</a><span>Built with GPT-6.3 Astra</span></span>
+</footer>"""
+
 
 def routes(app: Temoin) -> list[BaseRoute]:
     async def home(request: Request) -> Response:
-        body = f"""<main class="home">
-<header class="brand"><a href="/" class="wordmark">Témoin</a></header>
-<h1 class="task">Receipts for the physical world.</h1>
-<p class="lede">Témoin checks, from a short phone clip, that a real-world task actually happened before your agent pays for it.</p>
-<p class="mono">MCP: {e(app.cfg.public_url)}/mcp</p>
-</main>"""
-        return shell("Témoin · Receipts for the physical world", body, page="home")
+        return shell(
+            "Témoin · A witness for the work your agent pays for",
+            page(app),
+            script="landing.js",
+            page="landing",
+            css=("landing.css",),
+            description="Témoin checks real-world work happened before your agent pays: one clip, one spoken code, "
+            "GPT-6.3 Astra watching and listening, a verdict at the second.",
+        )
 
     async def llms(request: Request) -> Response:
         return PlainTextResponse(LLMS.format(url=app.cfg.public_url))
