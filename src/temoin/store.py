@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   reads_json       TEXT,
   usage_json       TEXT,
   mode             TEXT NOT NULL CHECK (mode IN ('live', 'fixture')),
-  updated_at       TEXT NOT NULL
+  updated_at       TEXT NOT NULL,
+  caller           TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS tasks_sha ON tasks (clip_sha256);
 CREATE TABLE IF NOT EXISTS events (
@@ -98,19 +99,32 @@ class Store:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(SCHEMA)
+        if "caller" not in {r["name"] for r in self._db.execute("PRAGMA table_info(tasks)")}:  # a database from before 17 Dec
+            self._db.execute("ALTER TABLE tasks ADD COLUMN caller TEXT NOT NULL DEFAULT ''")
+        self._db.execute("CREATE INDEX IF NOT EXISTS tasks_caller ON tasks (caller, status)")
         self._lock = asyncio.Lock()
 
     async def _run(self, sql: str, args: tuple[Any, ...] = ()) -> sqlite3.Cursor:
         async with self._lock:
             return await asyncio.to_thread(self._db.execute, sql, args)
 
-    async def create(self, *, id: str, description: str, code: str, capture_token: str, expires_at: str, mode: str) -> None:
+    async def create(
+        self, *, id: str, description: str, code: str, capture_token: str, expires_at: str, mode: str, caller: str = ""
+    ) -> None:
         at = iso(now_utc())
         await self._run(
-            "INSERT INTO tasks (id, description, code, capture_token, created_at, expires_at, status, mode, updated_at)"
-            " VALUES (?, ?, ?, ?, ?, ?, 'awaiting_clip', ?, ?)",
-            (id, description, code, capture_token, at, expires_at, mode, at),
+            "INSERT INTO tasks (id, description, code, capture_token, created_at, expires_at, status, mode, updated_at, caller)"
+            " VALUES (?, ?, ?, ?, ?, ?, 'awaiting_clip', ?, ?, ?)",
+            (id, description, code, capture_token, at, expires_at, mode, at, caller),
         )
+
+    async def open_by(self, caller: str) -> int:
+        """How many open tasks (still holding a code) this caller has."""
+        cur = await self._run(
+            "SELECT COUNT(*) AS n FROM tasks WHERE caller = ? AND (status = 'checking' OR (status = 'awaiting_clip' AND expires_at > ?))",
+            (caller, iso(now_utc())),
+        )
+        return int(cur.fetchone()["n"])
 
     async def get(self, task_id: str) -> TaskRow | None:
         cur = await self._run("SELECT * FROM tasks WHERE id = ?", (task_id,))

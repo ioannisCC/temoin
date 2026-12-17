@@ -5,8 +5,8 @@
 <p align="center"><b>Checks real-world work happened before your agent pays.</b></p>
 
 <p align="center">
-  <a href="https://temoin-production.up.railway.app">Live site</a> ·
-  <a href="https://temoin-production.up.railway.app/llms.txt">llms.txt</a> ·
+  <a href="https://temoin-production.up.railway.app">Live site</a> &nbsp;
+  <a href="https://temoin-production.up.railway.app/llms.txt">llms.txt</a> &nbsp;
   <a href="docs/demo.md">The demo</a>
 </p>
 
@@ -28,12 +28,12 @@ it in one take saying a one-time code, GPT-6.3 Astra watches and listens to the 
 
 | A fake | Comes back as |
 |---|---|
-| The end state was there before the clip began | `unverified · staged_scene` |
-| A thud plays and nothing moves | `unverified · sound_without_motion` |
-| Last week's clip sent for today's task | `unverified · wrong_code` |
-| The same file sent for two tasks | `unverified · reused_clip` |
-| A phone filming a screen that plays an old take | `unverified · screen_replay` |
-| The code from one take, the action from another | `unverified · not_one_take` |
+| The end state was there before the clip began | `unverified`, `staged_scene` |
+| A thud plays and nothing moves | `unverified`, `sound_without_motion` |
+| Last week's clip sent for today's task | `unverified`, `wrong_code` |
+| The same file sent for two tasks | `unverified`, `reused_clip` |
+| A phone filming a screen that plays an old take | `unverified`, `screen_replay` |
+| The code from one take, the action from another | `unverified`, `not_one_take` |
 
 ## Connect
 

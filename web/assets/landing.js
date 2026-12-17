@@ -32,9 +32,9 @@
       set("--dot", span(t, 4150, 4400));
       set("--v", span(t, 4400, 4900));
       if (status) {
-        status.textContent = t < 2250 ? "Read 1 of 2 · the whole clip, with sound"
-          : t < 3600 ? "Read 2 of 2 · 3.6 to 5.6 s, up close"
-          : t < 4400 ? "Deciding · 7 checks" : final;
+        status.textContent = t < 2250 ? "First read: the whole clip, with sound"
+          : t < 3600 ? "Second read: 3.6 to 5.6 s, up close"
+          : t < 4400 ? "Running 7 checks" : final;
       }
     };
     const run = () => {

@@ -55,7 +55,11 @@ CHECKS_AT_ONCE: Final = 4  # live checks in flight; the rest wait their turn ins
 
 
 class Busy(Exception):
-    """Every code is taken by an open task (256 open at once): refuse the new task rather than reuse a code."""
+    """Every code is taken by an open task (512 open at once): refuse the new task rather than reuse a code."""
+
+
+class TooManyOpen(Exception):
+    """This caller already holds `open_per_caller` open tasks."""
 
 
 def _expired(row: TaskRow) -> bool:
@@ -86,7 +90,9 @@ class Temoin:
 
     # -- tasks -------------------------------------------------------------------------------------------------------
 
-    async def create_task(self, args: CreateTaskArgs) -> TaskCreated:
+    async def create_task(self, args: CreateTaskArgs, *, caller: str = "") -> TaskCreated:
+        if caller and await self.store.open_by(caller) >= self.cfg.open_per_caller:
+            raise TooManyOpen
         task_id = "t_" + secrets.token_urlsafe(9)
         token = secrets.token_urlsafe(12)
         # Never a code an open task holds; and no code handed out in the last day while any other is left, so a
@@ -103,6 +109,7 @@ class Temoin:
             capture_token=token,
             expires_at=iso(expires),
             mode=self.mode,
+            caller=caller,
         )
         await self.store.event("task.created", task_id, {"window_minutes": args.window_minutes})
         emit("task.created", {"task_id": task_id, "window_minutes": args.window_minutes})

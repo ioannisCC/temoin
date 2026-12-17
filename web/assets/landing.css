@@ -10,9 +10,9 @@
 :root {
   color-scheme: light;
   --paper: #DDD4C5; /* the owner's reference paper (board 14), 2026-12-17 */
-  --blue: #2435F4;
+  --blue: #0A43B0; /* the owner's board-14 ink */
   --grey: #E8E1D4;
-  --ink: #2435F4; /* all text in the one blue, on cream (owner's call) */
+  --ink: #0A43B0; /* all text in the one blue, on cream (owner's call) */
   --display: "Fraunces", Georgia, "Times New Roman", serif;
   --sans: "Instrument Sans", "Helvetica Neue", Arial, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
@@ -108,9 +108,9 @@ h3 { font: 600 20px/1.3 var(--sans); }
 
 /* sections: a heading row (headline left, one short line right), then the content */
 .section { padding-block: var(--section-gap) 0; }
-.head-row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--col-gap); row-gap: 12px; align-items: end; margin-bottom: clamp(32px, 4vw, 48px); }
-.head-row h2 { grid-column: 1 / span 7; }
-.head-row p { grid-column: 9 / span 4; font-size: 16px; max-width: 36ch; }
+.head-row { display: flex; flex-direction: column; gap: 14px; margin-bottom: clamp(32px, 4vw, 48px); }
+.head-row h2 { max-width: 22ch; }
+.head-row p { font-size: 17px; max-width: 52ch; }
 
 .rows { display: grid; gap: 8px; }
 .row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--col-gap); row-gap: 4px; align-items: baseline; background: var(--grey); border-radius: var(--radius); padding: 20px 24px; }
@@ -189,7 +189,6 @@ h3 { font: 600 20px/1.3 var(--sans); }
   .nav nav { display: none; }
   .hero h1, .hero-side { grid-column: 1 / -1; }
   .hero-side { max-width: 560px; }
-  .head-row h2, .head-row p { grid-column: 1 / -1; }
   .row h3, .row > p, .row > .refusal, .row.qa h3, .row.qa > p { grid-column: 1 / -1; justify-self: start; }
   .steps, .code, .case-panel, .case-text, .connect-text, .endpoint { grid-column: 1 / -1; }
   .panels { grid-template-columns: 1fr; }

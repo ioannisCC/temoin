@@ -75,7 +75,7 @@ def _measured(f: dict[str, Any]) -> str:
         out = '<p class="figure">Before launch</p><p>The sealed test runs once, on clips it was never tuned on.</p>'
     cost, tokens = f.get("usd_per_check"), f.get("tokens_per_check")
     if cost is not None and tokens is not None:
-        out += f'<p class="data">≈ ${e(f"{cost:.2f}")} of model time per clip · {e(f"{tokens:,}")} tokens</p>'
+        out += f'<p class="data">≈ ${e(f"{cost:.2f}")} of model time per clip, {e(f"{tokens:,}")} tokens</p>'
     return out
 
 
@@ -98,7 +98,7 @@ def page(app: Temoin) -> str:
         f'<li class="row"><h3>{e(t)}</h3><p>{e(what)}</p><p class="data refusal">{e(code)}</p></li>' for t, what, code in FAKES
     )
     checks = "".join(
-        f'<tr><th scope="row">{e(CHECK_LABEL[name])}</th><td class="data">{" · ".join(e(c) for c in refusals)}</td></tr>'
+        f'<tr><th scope="row">{e(CHECK_LABEL[name])}</th><td class="data">{", ".join(e(c) for c in refusals)}</td></tr>'
         for name, refusals in CHECKS
     )
     questions = "".join(f'<li class="row qa"><h3>{e(q)}</h3><p>{e(a)}</p></li>' for q, a in QUESTIONS)
@@ -123,7 +123,7 @@ def page(app: Temoin) -> str:
     </div>
   </div>
   <figure class="band" id="band" aria-label="A clip read as nine scan lines. GPT-6.3 Astra reads the whole clip, then the two seconds around the drop. At 4.6 seconds the parcel is seen landing and heard, so the lines are cut there: confirmed.">
-    <div class="band-top"><span class="band-task">Drop the parcel in the bin</span><span class="band-status meta" aria-hidden="true">Read by GPT-6.3 Astra · 2 reads · 7 of 7 checks</span><button class="replay" type="button" hidden>Replay</button></div>
+    <div class="band-top"><span class="band-task">Drop the parcel in the bin</span><span class="band-status meta" aria-hidden="true">Read twice by GPT-6.3 Astra, 7 of 7 checks passed</span><button class="replay" type="button" hidden>Replay</button></div>
     <div class="strip">
       {stripes}
       <span class="read-2" aria-hidden="true"></span>
@@ -144,7 +144,7 @@ def page(app: Temoin) -> str:
 </section>
 
 <section class="section wrap" id="how" aria-labelledby="how-h">
-  <div class="head-row"><h2 id="how-h">Two calls for your agent, one link for the worker</h2><p>Nothing to install on either side.</p></div>
+  <div class="head-row"><h2 id="how-h">Two calls for your agent, one link for the worker</h2></div>
   <div class="how">
     <ol class="steps">
       <li><h3>Your agent opens a task</h3><p>It gets a one-time code and a link for the worker.</p></li>
@@ -209,7 +209,7 @@ def page(app: Temoin) -> str:
       <ul class="endpoint-links">
         <li class="data">create_task(description, window_minutes)</li>
         <li class="data">get_verdict(task_id, wait)</li>
-        <li><a href="/llms.txt">llms.txt</a> · <a href="{repo}">Source on GitHub</a></li>
+        <li><a href="/llms.txt">llms.txt</a></li><li><a href="{repo}">Source on GitHub</a></li>
       </ul>
     </div>
   </div>
@@ -260,7 +260,7 @@ def seo_head(base: str) -> str:
 def routes(app: Temoin) -> list[BaseRoute]:
     async def home(request: Request) -> Response:
         return shell(
-            "Témoin · A witness for the work your agent pays for",
+            "Témoin, a witness for the work your agent pays for",
             page(app),
             script="landing.js",
             page="landing",

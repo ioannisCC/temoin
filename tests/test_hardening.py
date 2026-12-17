@@ -52,7 +52,7 @@ def test_a_transcript_must_hold_exactly_the_tasks_code() -> None:
 
 def test_new_codes_avoid_every_open_one() -> None:
     every = {f"{w} {n}" for w in codes.ISSUED for n in codes.NUMBERS}
-    assert len(every) == 200 and not any(w in codes.UNCLEAR for w in codes.ISSUED)
+    assert len(every) == 512 and not any(w in codes.UNCLEAR for w in codes.ISSUED)
     assert codes.match(CODE, "pearl five")[0] == "wrong_code"  # an unclear word is never issued, still recognised
     last = sorted(every)[0]
     assert codes.new_code(every - {last}) == last
@@ -181,3 +181,20 @@ async def test_the_step_limit_ends_without_a_report(clip: Path) -> None:
     fake = FakeResponses({}, rounds=50)
     result = await astra_with(fake).check(clip, meta, "Drop the parcel in the bin")
     assert result.observation is None and result.error and "step limit" in result.error
+
+
+async def test_one_caller_cannot_hold_every_code(tmp_path: Path) -> None:
+    """Past open_per_caller open tasks, the same address is refused; another address still gets a code."""
+    async with started(tmp_path, open_per_caller=2) as (c, _, _):
+        ask = {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "SendMessage",
+            "params": {"message": {"messageId": "m", "role": "ROLE_USER", "parts": [{"text": "Drop the parcel in the bin"}]}},
+        }
+        a2a = {"content-type": "application/json", "a2a-version": "1.0"}
+        bodies = [(await c.post("/a2a", headers={**a2a, "x-real-ip": "203.0.113.7"}, json=ask)).json() for _ in range(3)]
+        assert [b["result"]["message"]["parts"][1]["data"]["ok"] for b in bodies] == [True, True, False]
+        assert bodies[2]["result"]["message"]["parts"][1]["data"]["refusal"] == "too_many_open"
+        other = (await c.post("/a2a", headers={**a2a, "x-real-ip": "198.51.100.4"}, json=ask)).json()
+        assert other["result"]["message"]["parts"][1]["data"]["ok"] is True

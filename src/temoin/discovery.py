@@ -25,7 +25,7 @@ from starlette.responses import JSONResponse, Response
 from starlette.routing import BaseRoute, Route
 
 from temoin.config import VERSION
-from temoin.mcp_server import TOOLS, answer_tool
+from temoin.mcp_server import TOOLS, answer_tool, client_ip
 from temoin.service import Temoin
 
 CARD_TYPE: Final = "application/mcp-server-card+json"
@@ -322,7 +322,7 @@ class Discovery:
             params = call.get("params") or {}
             if not isinstance(params, dict):
                 raise _Error(INVALID_PARAMS, "Invalid parameters")
-            result = await self._dispatch(method, params)
+            result = await self._dispatch(method, params, client_ip(request))
         except _Error as e:
             error: dict[str, Any] = {"code": e.code, "message": e.message}
             if e.reason:
@@ -332,9 +332,9 @@ class Discovery:
             return JSONResponse({"jsonrpc": "2.0", "id": rpc_id, "error": error}, headers=CORS)
         return JSONResponse({"jsonrpc": "2.0", "id": rpc_id, "result": result}, headers=CORS)
 
-    async def _dispatch(self, method: str, params: dict[str, Any]) -> dict[str, Any]:
+    async def _dispatch(self, method: str, params: dict[str, Any], caller: str) -> dict[str, Any]:
         if method == "SendMessage":
-            return await self._send(params.get("message"))
+            return await self._send(params.get("message"), caller)
         if method in ("GetTask", "CancelTask"):
             raise _a2a("TASK_NOT_FOUND")
         if method == "ListTasks":
@@ -345,9 +345,9 @@ class Discovery:
             raise _a2a("PUSH_NOTIFICATION_NOT_SUPPORTED")
         raise _Error(METHOD_NOT_FOUND, "Method not found")
 
-    async def _send(self, message: Any) -> dict[str, Any]:
+    async def _send(self, message: Any, caller: str) -> dict[str, Any]:
         skill, args = ask_of(message)
-        found = await answer_tool(self.app, skill, args, client="a2a")
+        found = await answer_tool(self.app, skill, args, client="a2a", caller=caller)
         if found is None:  # ask_of only names known tools
             raise _Error(INVALID_PARAMS, "Unknown skill")
         text, body, _ = found

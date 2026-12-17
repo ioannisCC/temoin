@@ -1,6 +1,6 @@
 # Témoin brand files
 
-Built from `Témoin brand kit Le o.md` (board 17, "Le o"). Colours: paper #F5F4F2, blue #2435F4, warm grey #E6E6DC.
+Built from `Témoin brand kit Le o.md` (board 17, "Le o"). Colours: paper #F5F4F2, blue #0A43B0, warm grey #E6E6DC.
 
 | File | What | Source |
 | --- | --- | --- |

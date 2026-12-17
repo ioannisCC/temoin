@@ -32,6 +32,7 @@ class Settings:
     max_reads: int = 10
     max_input_tokens: int = 120_000
     daily_checks: int = 400
+    open_per_caller: int = 10  # open tasks one address may hold at once, so nobody can take every code
     reasoning: str = "medium"
     openai_api_key: str | None = field(default=None, repr=False)
     commit: str | None = None
@@ -53,6 +54,7 @@ class Settings:
             "max_reads": self.max_reads,
             "reasoning": self.reasoning,
             "daily_checks": self.daily_checks,
+            "open_per_caller": self.open_per_caller,
             "openai_api_key": "set" if self.openai_api_key else "absent",
             "commit": self.commit,
             "sources": self.sources,
@@ -115,6 +117,7 @@ def from_env(env: dict[str, str] | None = None) -> Settings:
         ),
         reasoning=reasoning,
         daily_checks=int(_number(_read(e, "TEMOIN_DAILY_CHECKS", src), "TEMOIN_DAILY_CHECKS", 400, 1, 100_000)),
+        open_per_caller=int(_number(_read(e, "TEMOIN_OPEN_PER_CALLER", src), "TEMOIN_OPEN_PER_CALLER", 10, 1, 10_000)),
         openai_api_key=_read(e, "OPENAI_API_KEY", src),
         commit=(e.get("RAILWAY_GIT_COMMIT_SHA") or _commit_file())[:7] or None,
         sources=src,

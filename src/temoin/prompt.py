@@ -10,7 +10,7 @@ from typing import Any, Final
 
 from temoin.codes import NUMBERS, WORDS
 
-PROMPT_VERSION: Final = "p5"
+PROMPT_VERSION: Final = "p6"
 
 INSTRUCTIONS: Final = """\
 You are Témoin's clip checker. A worker filmed a short phone clip to prove that a physical task happened. You report \

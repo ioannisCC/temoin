@@ -24,7 +24,7 @@ from temoin.log import emit
 from temoin.service import UPLOAD_TEXT, Temoin, UploadRefusal
 
 WEB: Final = Path(__file__).resolve().parents[2] / "web"
-ASSET_V: Final = "9"  # bump on every visible change: new bytes, new URL
+ASSET_V: Final = "10"  # bump on every visible change: new bytes, new URL
 
 CSP: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
@@ -208,7 +208,7 @@ def routes(app: Temoin) -> list[BaseRoute]:
 <div class="result">{verdict_block(v) if v.status != "awaiting_clip" else ""}</div>
 <p class="fine">Window closes {e(row.expires_at.replace("T", " ").replace("Z", " UTC"))}. The clip is only used to check this task.</p>
 </main>"""
-        return shell("Film your task · Témoin", body, script="capture.js", page="capture")
+        return shell("Film your task | Témoin", body, script="capture.js", page="capture")
 
     async def upload(request: Request) -> Response:
         task_id = request.path_params["task_id"]
@@ -280,7 +280,7 @@ def routes(app: Temoin) -> list[BaseRoute]:
 <div class="result">{verdict_block(v)}</div></div>
 {timeline_block(v, app.traces(v.task_id))}
 </main>"""
-        return shell(f"{(v.verdict or v.status).title()} · Témoin", body, script="evidence.js", page="evidence")
+        return shell(f"{(v.verdict or v.status).title()} | Témoin", body, script="evidence.js", page="evidence")
 
     async def verdict_json(request: Request) -> Response:
         v = await app.view(request.path_params["task_id"])

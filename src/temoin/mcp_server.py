@@ -26,12 +26,13 @@ from mcp.types import (
     ToolAnnotations,
 )
 from pydantic import ValidationError
+from starlette.requests import Request
 
 from temoin import cards
 from temoin.config import VERSION
 from temoin.contracts import CreateTaskArgs, GetVerdictArgs, TaskCreated, VerdictView
 from temoin.log import emit
-from temoin.service import Busy, Temoin
+from temoin.service import Busy, Temoin, TooManyOpen
 
 INSTRUCTIONS: Final = (
     "Témoin checks that a real-world task actually happened before you pay for it. Call create_task with the task in "
@@ -111,7 +112,15 @@ def _refused(code: str, reason: str, next_step: str) -> Answer:
     return f"{reason} {next_step}", {"ok": False, "refusal": code, "reason": reason, "next_step": next_step}, True
 
 
-async def answer_tool(app: Temoin, name: str, args: dict[str, Any], *, client: str) -> Answer | None:
+def client_ip(request: Any) -> str:
+    """The caller's address: Railway's edge sets X-Real-IP; locally, the socket peer."""
+    if not isinstance(request, Request):
+        return ""
+    real = request.headers.get("x-real-ip", "").strip()
+    return real[:64] if real else (request.client.host if request.client else "")
+
+
+async def answer_tool(app: Temoin, name: str, args: dict[str, Any], *, client: str, caller: str = "") -> Answer | None:
     """One call path for every protocol (MCP, A2A, WebMCP through MCP): None means no such tool."""
     if name == "create_task":
         try:
@@ -123,9 +132,15 @@ async def answer_tool(app: Temoin, name: str, args: dict[str, Any], *, client: s
                 "Fix the arguments and call again.",
             )
         try:
-            t = await app.create_task(a)
+            t = await app.create_task(a, caller=caller)
         except Busy:
             return _refused("busy", "Every spoken code is in use by an open task.", "Try again in a few minutes.")
+        except TooManyOpen:
+            return _refused(
+                "too_many_open",
+                f"You already have {app.cfg.open_per_caller} open tasks.",
+                "Wait for one to get its verdict or expire, then create the next.",
+            )
         emit("tool.called", {"tool": "create_task", "task_id": t.task_id, "client": client})
         return created_text(t), {"ok": True, **t.model_dump(), "mode": app.mode}, False
     if name == "get_verdict":
@@ -151,7 +166,7 @@ def build_server(app: Temoin) -> Server[Any]:
         return ListToolsResult(tools=TOOLS)
 
     async def on_call_tool(ctx: ServerRequestContext[Any], params: CallToolRequestParams) -> CallToolResult:
-        found = await answer_tool(app, params.name, dict(params.arguments or {}), client="mcp")
+        found = await answer_tool(app, params.name, dict(params.arguments or {}), client="mcp", caller=client_ip(ctx.request))
         if found is None:
             raise MCPError(code=INVALID_PARAMS, message="Unknown tool.")
         text, body, refused = found
