@@ -1,0 +1,51 @@
+[project]
+name = "temoin"
+version = "0.1.0"
+description = "Checks real-world work happened before your agent pays: GPT-6.3 Astra watches and listens to a phone clip."
+requires-python = ">=3.12,<3.13"
+license = "MIT"
+dependencies = [
+  "mcp==2.3.0",
+  "openai==3.72.0",
+  "starlette>=1.10,<2",
+  "uvicorn[standard]>=0.58,<1",
+  "httpx>=0.29,<1",
+  "pydantic>=2.14,<3",
+  "python-multipart>=0.0.20",
+]
+
+[dependency-groups]
+dev = [
+  "mypy>=2.4.1",
+  "pytest>=8.4",
+  "pytest-asyncio>=1.0",
+  "ruff>=0.17.6",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/temoin"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+
+[tool.ruff]
+line-length = 130
+src = ["src", "tests", "eval"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "ASYNC", "T20", "BLE", "S"]
+ignore = ["E501", "ASYNC240"]  # small local stat calls only; heavy file work runs in threads or ffmpeg
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S101", "ASYNC240"]
+"eval/*" = ["T20"]
+
+[tool.mypy]
+strict = true
+files = ["src", "tests"]

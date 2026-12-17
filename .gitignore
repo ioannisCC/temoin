@@ -1,0 +1,23 @@
+# local only: never in the repo
+.env
+.env.*
+!.env.example
+*.pem
+PROJECT_LOG.md
+scratch/
+docs/refs/
+docs/Témoin*.md
+docs/brief/
+footage/
+sealed/
+data/
+renders/
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+node_modules/
+COMMIT

@@ -1,0 +1,11 @@
+.env
+.env.*
+.venv
+data
+footage
+sealed
+scratch
+docs
+renders
+tests
+eval

@@ -1,0 +1,270 @@
+"""The engine: create a task, take its one clip, run the check, and build the one view every surface shows.
+
+Decision hidden here: the order of a task's life and what an agent is told to do next at each step. The MCP tools,
+the capture page and the evidence page all read VerdictView from view(); none builds its own.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import secrets
+import shutil
+from dataclasses import dataclass, field
+from datetime import timedelta
+from pathlib import Path
+from typing import Any, Literal, Protocol
+
+from temoin import codes, media
+from temoin.config import Settings
+from temoin.contracts import CreateTaskArgs, Mode, Read, ReasonCode, TaskCreated, VerdictView
+from temoin.log import emit
+from temoin.store import Store, TaskRow, iso, now_utc, parse_iso
+from temoin.verdict import Decision, Observation, decide
+
+
+@dataclass(frozen=True)
+class CheckResult:
+    observation: Observation | None
+    reads: list[Read]
+    usage: dict[str, Any] = field(default_factory=dict)
+    error: str | None = None
+
+
+class Checker(Protocol):
+    """Looks at a clip and reports what it saw and heard. It is never told the task's code."""
+
+    mode: Mode
+
+    async def check(self, clip: Path, meta: media.Meta, description: str) -> CheckResult: ...
+
+
+UploadRefusal = Literal["not_found", "expired", "has_clip", "too_large", "unreadable", "too_long"]
+UPLOAD_TEXT: dict[UploadRefusal, str] = {
+    "not_found": "No such task, or the link is not this task's.",
+    "expired": "This task's window has closed. Ask for a new link.",
+    "has_clip": "This task already has its clip. A new take needs a new task.",
+    "too_large": "The clip is too large.",
+    "unreadable": "The file could not be read as a video.",
+    "too_long": "The clip is too long. Film just the code and the action.",
+}
+
+
+def _expired(row: TaskRow) -> bool:
+    return row.status == "awaiting_clip" and now_utc() >= parse_iso(row.expires_at)
+
+
+class Temoin:
+    def __init__(self, cfg: Settings, store: Store, checker: Checker | None) -> None:
+        self.cfg = cfg
+        self.store = store
+        self.checker = checker
+        self.clips = cfg.data_dir / "clips"
+        self.clips.mkdir(parents=True, exist_ok=True)
+        self._running: set[asyncio.Task[Any]] = set()
+
+    @property
+    def mode(self) -> Mode:
+        return self.checker.mode if self.checker else "live"
+
+    # -- tasks -------------------------------------------------------------------------------------------------------
+
+    async def create_task(self, args: CreateTaskArgs) -> TaskCreated:
+        task_id = "t_" + secrets.token_urlsafe(9)
+        token = secrets.token_urlsafe(12)
+        code = codes.new_code()
+        expires = now_utc() + timedelta(minutes=args.window_minutes)
+        await self.store.create(
+            id=task_id,
+            description=args.description.strip(),
+            code=code,
+            capture_token=token,
+            expires_at=iso(expires),
+            mode=self.mode,
+        )
+        await self.store.event("task.created", task_id, {"window_minutes": args.window_minutes})
+        emit("task.created", {"task_id": task_id, "window_minutes": args.window_minutes})
+        return TaskCreated(
+            task_id=task_id,
+            code=code,
+            capture_url=f"{self.cfg.public_url}/c/{task_id}?k={token}",
+            expires_at=iso(expires),
+            say=f"Film the task in one take and say “{code}” on camera before doing it.",
+        )
+
+    async def token_ok(self, task_id: str, token: str) -> TaskRow | None:
+        row = await self.store.get(task_id)
+        if row is None or not secrets.compare_digest(row.capture_token.encode(), token.encode()):
+            return None
+        return row
+
+    # -- the clip ----------------------------------------------------------------------------------------------------
+
+    async def receive_clip(self, task_id: str, token: str, upload: Path) -> UploadRefusal | None:
+        """Normalise and attach the task's one clip, then start the check. None means accepted."""
+        row = await self.token_ok(task_id, token)
+        if row is None:
+            return "not_found"
+        if row.status != "awaiting_clip" or row.clip_path:
+            return "has_clip"
+        if _expired(row):
+            return "expired"
+        if upload.stat().st_size > self.cfg.max_clip_mb * 1024 * 1024:
+            return "too_large"
+        received = iso(now_utc())
+        sha = await asyncio.to_thread(_sha256, upload)
+        dst = self.clips / f"{task_id}.mp4"
+        try:
+            raw = await media.probe(upload)
+            if raw.duration_s > self.cfg.max_clip_s + 0.5:
+                return "too_long"
+            meta = await media.normalise(upload, dst)
+        except media.MediaError as e:
+            emit("clip.unreadable", {"task_id": task_id, "error": str(e)[:200]})
+            return "unreadable"
+        attached = await self.store.attach_clip(
+            task_id, clip_path=str(dst), sha256=sha, duration_s=meta.duration_s, received_at=received
+        )
+        if not attached:
+            return "has_clip"
+        await self.store.event(
+            "clip.received", task_id, {"bytes": upload.stat().st_size, "duration_s": meta.duration_s, "has_audio": meta.has_audio}
+        )
+        emit(
+            "clip.received",
+            {"task_id": task_id, "duration_s": meta.duration_s, "has_audio": meta.has_audio, "w": meta.width, "h": meta.height},
+        )
+        self.start_check(task_id)
+        return None
+
+    def start_check(self, task_id: str) -> None:
+        job = asyncio.create_task(self.run_check(task_id))
+        self._running.add(job)
+        job.add_done_callback(self._running.discard)
+
+    async def run_check(self, task_id: str) -> Decision | None:
+        """One check per clip. Any failure ends as `unverified` with check_failed: the agent holds payment."""
+        row = await self.store.get(task_id)
+        if row is None or row.status != "checking" or not row.clip_path:
+            return None
+        clip = Path(row.clip_path)
+        started = asyncio.get_running_loop().time()
+        result: CheckResult
+        try:
+            meta = await media.probe(clip)
+            if self.checker is None:
+                result = CheckResult(None, [], error="checker unavailable: no API key")
+            else:
+                result = await asyncio.wait_for(
+                    self.checker.check(clip, meta, row.description), timeout=self.cfg.verify_timeout_s
+                )
+        except TimeoutError:
+            meta = media.Meta(row.duration_s or 0, 0, 0, 0, True)
+            result = CheckResult(None, [], error="timed out")
+        except Exception as e:  # noqa: BLE001  the boundary: any failure becomes a refusal value, never a confirm
+            meta = media.Meta(row.duration_s or 0, 0, 0, 0, True)
+            result = CheckResult(None, [], error=f"{type(e).__name__}: {str(e)[:200]}")
+        decision = decide(
+            result.observation, code=row.code, reads=result.reads, duration_s=meta.duration_s, has_audio=meta.has_audio
+        )
+        seconds = round(asyncio.get_running_loop().time() - started, 1)
+        usage = {**result.usage, "seconds": seconds, **({"error": result.error} if result.error else {})}
+        await self.store.finish(
+            task_id,
+            verdict=decision.verdict,
+            reason_code=decision.reason_code,
+            reason=decision.reason,
+            evidence_s=decision.evidence_s,
+            observed=result.observation.observed if result.observation else None,
+            checks=[c.model_dump() for c in decision.checks],
+            reads=[r.model_dump() for r in result.reads],
+            usage=usage,
+        )
+        await self.store.event("verdict", task_id, {"verdict": decision.verdict, "reason_code": decision.reason_code, **usage})
+        emit(
+            "verdict",
+            {
+                "task_id": task_id,
+                "verdict": decision.verdict,
+                "reason_code": decision.reason_code,
+                "reads": len(result.reads),
+                **usage,
+            },
+        )
+        return decision
+
+    async def resume(self) -> None:
+        """After a restart, re-run the checks the old process was in the middle of."""
+        for task_id in await self.store.stuck():
+            emit("check.resumed", {"task_id": task_id})
+            self.start_check(task_id)
+
+    async def drain(self) -> None:
+        if self._running:
+            await asyncio.gather(*self._running, return_exceptions=True)
+
+    # -- the one view ------------------------------------------------------------------------------------------------
+
+    async def wait_for(self, task_id: str, *, up_to_s: float = 20.0, every_s: float = 1.0) -> VerdictView | None:
+        """The view once its status changes, or after up_to_s: one cheap read per second, safe under heavy polling."""
+        first = await self.view(task_id)
+        if first is None or first.status in ("done", "expired"):
+            return first
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + up_to_s
+        while loop.time() < deadline:
+            await asyncio.sleep(every_s)
+            now = await self.view(task_id)
+            if now is None or now.status != first.status:
+                return now
+        return await self.view(task_id)
+
+    async def view(self, task_id: str) -> VerdictView | None:
+        row = await self.store.get(task_id)
+        if row is None:
+            return None
+        return self.view_of(row)
+
+    def view_of(self, row: TaskRow) -> VerdictView:
+        page = f"{self.cfg.public_url}/t/{row.id}"
+        status = "expired" if _expired(row) else row.status
+        if status == "awaiting_clip":
+            nxt = "Send the worker the capture_url. They film the task in one take and say the code on camera first. Then call get_verdict again."
+        elif status == "checking":
+            nxt = "Astra is watching and listening to the clip, usually under a minute. Call get_verdict again shortly."
+        elif status == "expired":
+            nxt = "The window closed with no clip. Hold payment; create a new task if the work is still wanted."
+        elif row.verdict == "confirmed":
+            nxt = f"The clip shows the task done. Release payment if your own rules agree; the evidence is at {row.evidence_s:.1f} s on {page}."
+        else:
+            nxt = "Hold payment. Call create_task again for a fresh code and ask the worker for a new take."
+        reason_code: ReasonCode | None = row.reason_code  # type: ignore[assignment]  # written from the closed list only
+        return VerdictView(
+            task_id=row.id,
+            description=row.description,
+            status=status,  # type: ignore[arg-type]
+            verdict=row.verdict,  # type: ignore[arg-type]
+            evidence_s=row.evidence_s,
+            reason_code=reason_code,
+            reason=row.reason,
+            observed=row.observed,
+            checks=row.checks,  # type: ignore[arg-type]
+            reads=row.reads,  # type: ignore[arg-type]
+            duration_s=row.duration_s,
+            page_url=page,
+            next_step=nxt,
+            mode=row.mode,  # type: ignore[arg-type]
+        )
+
+
+def _sha256(path: Path) -> str:
+    h = hashlib.sha256()
+    with path.open("rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def keep(src: Path, dst: Path) -> None:
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(src, dst)
