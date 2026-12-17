@@ -138,8 +138,17 @@ def page(app: Temoin) -> str:
   </figure>
 </section>
 
+<section class="section wrap" id="why" aria-labelledby="why-h">
+  <div class="head-row"><h2 id="why-h">Agents now pay people for real-world work</h2><p>The money moves on proof. Témoin is the witness in between.</p></div>
+  <div class="panels panels-even">
+    <div class="panel"><h3>The agent hires</h3><p>Someone drops the parcel, presses the button, closes the box. The agent never sees it happen.</p></div>
+    <div class="panel"><h3>The proof is weak</h3><p>A photo of the end state is easy to stage, and last week's photo is easy to send again.</p></div>
+    <div class="panel panel-wide"><h3>Témoin witnesses</h3><p>One clip with a one-time spoken code. Confirmed, your agent pays. Unverified, the money waits.</p></div>
+  </div>
+</section>
+
 <section class="section wrap" id="fakes" aria-labelledby="fakes-h">
-  <div class="head-row"><h2 id="fakes-h">Every fake gets its own reason</h2><p>A photo of the end state is easy to stage. These all come back unverified.</p></div>
+  <div class="head-row"><h2 id="fakes-h">Every fake gets its own reason</h2><p>Each of these comes back unverified, and your agent can quote why.</p></div>
   <ul class="rows">{fakes}</ul>
 </section>
 
@@ -190,7 +199,7 @@ def page(app: Temoin) -> str:
   <div class="panels">
     <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, two tools</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
     <div class="panel panel-wide"><h3>Measured</h3>{_measured(f)}</div>
-    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payments</li><li>Worker accounts</li><li>More task types</li><li>Live video</li></ul></div>
+    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payment released on confirmed</li><li>A track record for each worker</li><li>Any task you can film</li><li>Live video</li></ul></div>
   </div>
   <div class="price"><p class="price-now">{e(f.get("pricing_now", ""))}</p><p>{e(f.get("pricing_later", ""))}</p></div>
 </section>
@@ -222,6 +231,7 @@ def page(app: Temoin) -> str:
 </main>
 <footer class="footer wrap">
   <a href="/" class="home-link">{wordmark("foot", small=True)}</a>
+  <p class="footer-line">Receipts for the physical world</p>
   <span class="footer-links"><a href="/llms.txt">llms.txt</a><a href="{repo}">GitHub</a><span>Built with GPT-6.3 Astra</span></span>
 </footer>"""
 

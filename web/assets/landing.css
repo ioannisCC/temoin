@@ -160,6 +160,9 @@ h3 { font: 600 20px/1.3 var(--sans); }
 .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--col-gap); }
 .panel { background: var(--grey); border-radius: var(--radius); padding: clamp(20px, 2.4vw, 32px); display: grid; gap: 12px; align-content: start; min-width: 0; }
 .panel-wide { background: var(--blue); color: var(--paper); }
+.panels-even { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.panel > p { font-size: 17px; line-height: 1.5; }
+.footer-line { font: 700 22px/1.2 var(--display); margin: 0; flex: 1 1 auto; }
 .plain { display: grid; gap: 10px; }
 .plain li { padding-left: 18px; position: relative; }
 .plain li::before { content: ""; position: absolute; left: 0; top: 0.62em; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
@@ -203,7 +206,12 @@ h3 { font: 600 20px/1.3 var(--sans); }
   .mark .meta { font-size: 13px; }
   .mark-code .when { display: block; }
   .row { padding: 16px 18px; }
-  .code { font-size: 12.5px; }
+  .code { font-size: 11px; padding: 18px 16px; }
+  .checks, .checks tbody { display: block; min-width: 0; }
+  .checks thead { display: none; }
+  .checks tbody tr { display: block; background: var(--grey); border-radius: var(--radius); margin-bottom: 8px; }
+  .checks tbody th, .checks tbody td { display: block; width: auto; background: none; border-radius: 0; padding: 14px 18px 0; }
+  .checks tbody td:last-child { padding: 6px 18px 14px; border-radius: 0; white-space: normal; overflow-wrap: anywhere; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
