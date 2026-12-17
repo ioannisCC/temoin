@@ -73,7 +73,7 @@ async def test_the_round_trip_confirms_a_clean_take_and_catches_its_replay(tmp_p
 
 async def _round_trip(c: httpx.AsyncClient, checker: FakeChecker, temoin_: Temoin, clip: Path) -> None:
     tools = {t["name"] for t in (await rpc(c, "tools/list"))["tools"]}
-    assert tools == {"create_task", "get_verdict"}
+    assert tools == {"create_task", "get_verdict", "get_track_record"}
 
     t = await call(c, "create_task", {"description": "Drop the parcel in the bin"})
     assert t["ok"] and t["capture_url"].startswith("http://localhost:8080/c/")
@@ -152,9 +152,10 @@ async def _failed(c: httpx.AsyncClient, checker: FakeChecker, temoin: Temoin, cl
     assert (v["verdict"], v["reason_code"]) == ("unverified", "check_failed")
 
 
-async def test_both_tools_name_the_card_and_the_card_is_served(tmp_path: Path) -> None:
+async def test_both_task_tools_name_the_card_and_the_card_is_served(tmp_path: Path) -> None:
     async with started(tmp_path) as (c, _checker, _temoin):
-        tools = (await rpc(c, "tools/list"))["tools"]
+        tools = [t for t in (await rpc(c, "tools/list"))["tools"] if "_meta" in t]
+        assert {t["name"] for t in tools} == {"create_task", "get_verdict"}  # the track record answers in text, no card
         uris = {t["_meta"]["ui"]["resourceUri"] for t in tools} | {t["_meta"]["openai/outputTemplate"] for t in tools}
         assert len(uris) == 1
         uri = uris.pop()

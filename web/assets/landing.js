@@ -192,7 +192,7 @@
     {
       name: "temoin_create_task",
       description: "Start a check of a physical task a person will do, before an agent pays them. Returns a one-time spoken code and a capture link for the worker.",
-      inputSchema: { type: "object", properties: { description: { type: "string", minLength: 3, maxLength: 200 }, window_minutes: { type: "integer", minimum: 5, maximum: 1440 } }, required: ["description"] },
+      inputSchema: { type: "object", properties: { description: { type: "string", minLength: 3, maxLength: 200 }, window_minutes: { type: "integer", minimum: 5, maximum: 1440 }, worker: { type: "string", minLength: 12, maxLength: 64, description: "Your own private id for the worker; Témoin keeps a track record under it." } }, required: ["description"] },
       annotations: { readOnlyHint: false },
       execute: call("create_task"),
     },
@@ -202,6 +202,13 @@
       inputSchema: { type: "object", properties: { task_id: { type: "string" }, wait: { type: "boolean" } }, required: ["task_id"] },
       annotations: { readOnlyHint: true },
       execute: call("get_verdict"),
+    },
+    {
+      name: "temoin_get_track_record",
+      description: "Read the track record Témoin keeps for a worker id passed to create_task: confirmed, unverified with reasons, expired without a clip, and the latest tasks.",
+      inputSchema: { type: "object", properties: { worker: { type: "string", minLength: 12, maxLength: 64 } }, required: ["worker"] },
+      annotations: { readOnlyHint: true },
+      execute: call("get_track_record"),
     },
   ];
   if (typeof mc.registerTool === "function") tools.forEach((t) => { try { mc.registerTool(t); } catch (e) { /* already registered */ } });

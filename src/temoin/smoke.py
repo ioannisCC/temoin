@@ -43,7 +43,7 @@ def main() -> None:
             f"commit {health.get('commit')}, mode {health.get('mode')}, checker {health.get('checker')}",
         )
         tools = {t["name"] for t in rpc(h, base, "tools/list")["tools"]}
-        check("tools/list", tools == {"create_task", "get_verdict"}, ", ".join(sorted(tools)))
+        check("tools/list", tools == {"create_task", "get_verdict", "get_track_record"}, ", ".join(sorted(tools)))
         made = rpc(
             h, base, "tools/call", {"name": "create_task", "arguments": {"description": "Smoke test task", "window_minutes": 5}}
         )

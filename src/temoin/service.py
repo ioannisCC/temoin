@@ -11,6 +11,7 @@ import hashlib
 import json
 import secrets
 import shutil
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -18,9 +19,19 @@ from typing import Any, Final, Literal, Protocol
 
 from temoin import codes, media
 from temoin.config import Settings
-from temoin.contracts import CreateTaskArgs, Mode, Read, ReasonCode, TaskCreated, VerdictView
+from temoin.contracts import (
+    CreateTaskArgs,
+    Mode,
+    Outcome,
+    Read,
+    ReasonCode,
+    RecordEntry,
+    TaskCreated,
+    TrackRecord,
+    VerdictView,
+)
 from temoin.log import emit
-from temoin.store import Store, TaskRow, iso, now_utc, parse_iso
+from temoin.store import Store, TaskRow, WorkerTask, iso, now_utc, parse_iso
 from temoin.verdict import Decision, Observation, decide, refuse
 
 
@@ -50,6 +61,7 @@ UPLOAD_TEXT: dict[UploadRefusal, str] = {
     "too_long": "The clip is too long. Film just the code and the action.",
     "busy": "Témoin has reached today's limit of checks. Please try again tomorrow.",
 }
+RECENT: Final = 10  # tasks a track record lists one by one
 ENCODES_AT_ONCE: Final = 2  # ffmpeg is CPU-bound; more at once only slows each down
 CHECKS_AT_ONCE: Final = 4  # live checks in flight; the rest wait their turn inside their own deadline
 
@@ -62,8 +74,21 @@ class TooManyOpen(Exception):
     """This caller already holds `open_per_caller` open tasks."""
 
 
-def _expired(row: TaskRow) -> bool:
+def _expired(row: TaskRow | WorkerTask) -> bool:
     return row.status == "awaiting_clip" and now_utc() >= parse_iso(row.expires_at)
+
+
+def worker_key(worker: str) -> str:
+    """The key a worker's record is kept under. The id itself is never stored or logged: holding it is the only way in."""
+    return hashlib.sha256(worker.encode()).hexdigest()[:32]
+
+
+def _outcome(row: WorkerTask) -> Outcome:
+    if row.status == "done":
+        return "confirmed" if row.verdict == "confirmed" else "unverified"  # only a written confirm counts as one
+    if row.status == "checking":
+        return "checking"
+    return "expired" if _expired(row) else "open"
 
 
 def _error_name(e: BaseException) -> str:
@@ -101,6 +126,8 @@ class Temoin:
         code = codes.new_code(open_codes | await self.store.recent_codes()) or codes.new_code(open_codes)
         if code is None:
             raise Busy
+        key = worker_key(args.worker) if args.worker else ""
+        before = await self._record(key) if key else None  # the record as it stood before this task
         expires = now_utc() + timedelta(minutes=args.window_minutes)
         await self.store.create(
             id=task_id,
@@ -110,15 +137,50 @@ class Temoin:
             expires_at=iso(expires),
             mode=self.mode,
             caller=caller,
+            worker_key=key,
         )
-        await self.store.event("task.created", task_id, {"window_minutes": args.window_minutes})
-        emit("task.created", {"task_id": task_id, "window_minutes": args.window_minutes})
+        attrs = {"window_minutes": args.window_minutes, "worker": bool(key)}
+        await self.store.event("task.created", task_id, attrs)
+        emit("task.created", {"task_id": task_id, **attrs})
         return TaskCreated(
             task_id=task_id,
             code=code,
             capture_url=f"{self.cfg.public_url}/c/{task_id}?k={token}",
             expires_at=iso(expires),
             say=f"Film the task in one take and say “{code}” on camera before doing it.",
+            track_record=before,
+        )
+
+    async def track_record(self, worker: str) -> TrackRecord:
+        """What became of every task created under this worker id. A worker with no tasks has a record of zeros."""
+        return await self._record(worker_key(worker))
+
+    async def _record(self, key: str) -> TrackRecord:
+        rows = await self.store.by_worker(key)
+        entries = [self._entry(r) for r in rows]
+        counts = Counter(e.outcome for e in entries)
+        reasons = Counter(e.reason_code for e in entries if e.outcome == "unverified" and e.reason_code)
+        return TrackRecord(
+            tasks=len(entries),
+            confirmed=counts["confirmed"],
+            unverified=counts["unverified"],
+            expired=counts["expired"],
+            open=counts["open"] + counts["checking"],
+            reasons=dict(reasons.most_common()),
+            first_seen=rows[-1].created_at if rows else None,
+            last_seen=rows[0].created_at if rows else None,
+            recent=entries[:RECENT],
+        )
+
+    def _entry(self, row: WorkerTask) -> RecordEntry:
+        outcome = _outcome(row)
+        return RecordEntry(
+            task_id=row.id,
+            created_at=row.created_at,
+            outcome=outcome,
+            reason_code=row.reason_code if outcome == "unverified" else None,
+            evidence_s=row.evidence_s,
+            page_url=self.page_url(row.id),
         )
 
     async def token_ok(self, task_id: str, token: str) -> TaskRow | None:
@@ -311,8 +373,12 @@ class Temoin:
             return None
         return self.view_of(row)
 
+    def page_url(self, task_id: str) -> str:
+        """The task's evidence page."""
+        return f"{self.cfg.public_url}/t/{task_id}"
+
     def view_of(self, row: TaskRow) -> VerdictView:
-        page = f"{self.cfg.public_url}/t/{row.id}"
+        page = self.page_url(row.id)
         status = "expired" if _expired(row) else row.status
         if status == "awaiting_clip":
             nxt = "Send the worker the capture_url. They film the task in one take and say the code on camera first. Then call get_verdict again."

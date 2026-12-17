@@ -25,6 +25,8 @@ it in one take saying a one-time code, GPT-6.3 Astra watches and listens to the 
 4. **Code decides.** Seven checks run on that report, in order. Any doubt is `unverified`.
 5. **The agent acts.** `get_verdict` returns the verdict, the evidence second, the reason, each check and each
    read. Release payment on `confirmed`; on `unverified`, ask for a new take.
+6. **The record builds.** Pass a `worker` id and every verdict adds to that person's track record, which
+   `get_track_record` returns before you hire them again.
 
 | A fake | Comes back as |
 |---|---|
@@ -45,7 +47,8 @@ it in one take saying a one-time code, GPT-6.3 Astra watches and listens to the 
 | WebMCP | registered on the home page for browser agents |
 | llms.txt | `/llms.txt` |
 
-Tools: `create_task(description, window_minutes)` and `get_verdict(task_id, wait)`.
+Tools: `create_task(description, window_minutes, worker)`, `get_verdict(task_id, wait)` and `get_track_record(worker)`.
+`worker` is your own private id for the person (a UUID is ideal): Témoin keeps their record under its hash, never the id.
 
 ## Run it yourself
 

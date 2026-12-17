@@ -108,7 +108,10 @@ QUESTIONS: Final[list[tuple[str, str]]] = [
     ("What if Astra isn't sure?", "The answer is unverified. Your agent asks for a new take."),
     ("Why a spoken code?", "It ties the clip to one task. A replayed clip carries the wrong one."),
     ("Which tasks work?", "Tested: a parcel into a bin, a button press, a box lid. Others run the same checks, untested."),
-    ("What does Témoin keep?", "The clip, Astra's reads and the verdict. There are no accounts."),
+    (
+        "What does Témoin keep?",
+        "The clip, Astra's reads, the verdict, and a hash of the worker id if you pass one. There are no accounts.",
+    ),
 ]
 
 for _, _, code in FAKES:
@@ -242,9 +245,9 @@ def page(app: Temoin) -> str:
 <section class="section wrap" id="today" aria-labelledby="today-h">
   <div class="head-row"><h2 id="today-h">Where it stands</h2><p>{e(f.get("phase", "Launch build"))}, {e(f.get("phase_date", ""))}. Open source.</p></div>
   <div class="panels">
-    <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, two tools</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
+    <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, three tools</li><li>A track record for each worker</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
     <div class="panel panel-wide"><h3>Measured</h3>{_measured(f)}</div>
-    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payment released on confirmed</li><li>A track record for each worker</li><li>Any task you can film</li><li>Live video</li></ul></div>
+    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payment released on confirmed</li><li>Any task you can film</li><li>Live video</li></ul></div>
   </div>
 </section>
 
@@ -254,8 +257,8 @@ def page(app: Temoin) -> str:
     <p class="vision-lede">Agents will hire people for more and more of the work they can't do themselves. We want every one of those jobs to end in a receipt the agent can trust before it pays.</p>
     <ol class="road" data-road>
       <li class="road-now"><span class="road-when">Today</span><h3>The witness</h3><p>One clip, one spoken code, a verdict to the second.</p></li>
+      <li class="road-now"><span class="road-when">Today</span><h3>A track record</h3><p>Receipts add up for each worker, so good work gets trusted and paid faster.</p></li>
       <li><span class="road-when">Next</span><h3>Pay on the receipt</h3><p>A confirmed verdict releases the agent's payment.</p></li>
-      <li><span class="road-when">Then</span><h3>A track record</h3><p>Receipts add up for each worker, so good work gets trusted and paid faster.</p></li>
       <li><span class="road-when">Later</span><h3>Any job you can film</h3><p>Deliveries, repairs, inspections. Live video when the job is worth more.</p></li>
     </ol>
   </div>
@@ -273,8 +276,9 @@ def page(app: Temoin) -> str:
       <p class="data endpoint-url" id="endpoint">{e(url)}</p>
       <button class="btn btn-paper" type="button" data-copy="endpoint">Copy endpoint</button>
       <ul class="endpoint-tools">
-        <li class="data">create_task(description, window_minutes)</li>
+        <li class="data">create_task(description, window_minutes, worker)</li>
         <li class="data">get_verdict(task_id, wait)</li>
+        <li class="data">get_track_record(worker)</li>
       </ul>
       <ul class="endpoint-links"><li><a href="/llms.txt">llms.txt</a></li><li><a href="{repo}">Source on GitHub</a></li></ul>
     </div>

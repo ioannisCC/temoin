@@ -23,14 +23,18 @@ def send(text: str | None = None, data: dict[str, Any] | None = None) -> dict[st
     }
 
 
-async def test_discovery_documents_name_both_tools(tmp_path: Path) -> None:
+async def test_discovery_documents_name_every_tool(tmp_path: Path) -> None:
     async with started(tmp_path) as (c, _, _):
         llms = await c.get("/llms.txt")
-        assert llms.status_code == 200 and "create_task" in llms.text and "get_verdict" in llms.text and "/a2a" in llms.text
+        assert llms.status_code == 200 and "/a2a" in llms.text
+        assert all(f"- {name}: " in llms.text for name in ("create_task", "get_verdict", "get_track_record"))
         card = (await c.get("/mcp/server-card")).json()
-        assert card["remotes"][0]["url"].endswith("/mcp") and card["_meta"]["app.temoin/tools"] == ["create_task", "get_verdict"]
+        assert card["remotes"][0]["url"].endswith("/mcp")
+        assert card["_meta"]["app.temoin/tools"] == ["create_task", "get_verdict", "get_track_record"]
         agent = (await c.get("/.well-known/agent-card.json")).json()
-        assert {s["id"] for s in agent["skills"]} == {"create_task", "get_verdict"}
+        tags = {s["id"]: s["tags"][1] for s in agent["skills"]}
+        assert tags == {"create_task": "creates-a-task", "get_verdict": "read-only", "get_track_record": "read-only"}
+        assert all(s["examples"] for s in agent["skills"])
         assert agent["supportedInterfaces"][0]["url"].endswith("/a2a")
         catalog = (await c.get("/.well-known/ai-catalog.json")).json()
         assert len(catalog["entries"]) == 2

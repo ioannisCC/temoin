@@ -40,7 +40,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   usage_json       TEXT,
   mode             TEXT NOT NULL CHECK (mode IN ('live', 'fixture')),
   updated_at       TEXT NOT NULL,
-  caller           TEXT NOT NULL DEFAULT ''
+  caller           TEXT NOT NULL DEFAULT '',
+  worker_key       TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS tasks_sha ON tasks (clip_sha256);
 CREATE TABLE IF NOT EXISTS events (
@@ -90,6 +91,19 @@ class TaskRow:
     updated_at: str
 
 
+@dataclass(frozen=True)
+class WorkerTask:
+    """One task under a worker key: only what the track record needs."""
+
+    id: str
+    created_at: str
+    expires_at: str
+    status: str
+    verdict: str | None
+    reason_code: str | None
+    evidence_s: float | None
+
+
 class Store:
     def __init__(self, path: Path) -> None:
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -99,9 +113,13 @@ class Store:
         self._db.execute("PRAGMA journal_mode=WAL")
         self._db.execute("PRAGMA busy_timeout=5000")
         self._db.executescript(SCHEMA)
-        if "caller" not in {r["name"] for r in self._db.execute("PRAGMA table_info(tasks)")}:  # a database from before 17 Dec
+        columns = {r["name"] for r in self._db.execute("PRAGMA table_info(tasks)")}
+        if "caller" not in columns:  # a database from before 17 Dec
             self._db.execute("ALTER TABLE tasks ADD COLUMN caller TEXT NOT NULL DEFAULT ''")
+        if "worker_key" not in columns:  # a database from before the track record (17 Dec, night)
+            self._db.execute("ALTER TABLE tasks ADD COLUMN worker_key TEXT NOT NULL DEFAULT ''")
         self._db.execute("CREATE INDEX IF NOT EXISTS tasks_caller ON tasks (caller, status)")
+        self._db.execute("CREATE INDEX IF NOT EXISTS tasks_worker ON tasks (worker_key, created_at)")
         self._lock = asyncio.Lock()
 
     async def _run(self, sql: str, args: tuple[Any, ...] = ()) -> sqlite3.Cursor:
@@ -109,14 +127,34 @@ class Store:
             return await asyncio.to_thread(self._db.execute, sql, args)
 
     async def create(
-        self, *, id: str, description: str, code: str, capture_token: str, expires_at: str, mode: str, caller: str = ""
+        self,
+        *,
+        id: str,
+        description: str,
+        code: str,
+        capture_token: str,
+        expires_at: str,
+        mode: str,
+        caller: str = "",
+        worker_key: str = "",
     ) -> None:
         at = iso(now_utc())
         await self._run(
-            "INSERT INTO tasks (id, description, code, capture_token, created_at, expires_at, status, mode, updated_at, caller)"
-            " VALUES (?, ?, ?, ?, ?, ?, 'awaiting_clip', ?, ?, ?)",
-            (id, description, code, capture_token, at, expires_at, mode, at, caller),
+            "INSERT INTO tasks (id, description, code, capture_token, created_at, expires_at, status, mode, updated_at, caller,"
+            " worker_key) VALUES (?, ?, ?, ?, ?, ?, 'awaiting_clip', ?, ?, ?, ?)",
+            (id, description, code, capture_token, at, expires_at, mode, at, caller, worker_key),
         )
+
+    async def by_worker(self, worker_key: str) -> list[WorkerTask]:
+        """Every task under this worker key, newest first. The empty key (tasks with no worker) is nobody's record."""
+        if not worker_key:
+            return []
+        cur = await self._run(
+            "SELECT id, created_at, expires_at, status, verdict, reason_code, evidence_s FROM tasks"
+            " WHERE worker_key = ? ORDER BY created_at DESC, rowid DESC",
+            (worker_key,),
+        )
+        return [WorkerTask(**dict(r)) for r in cur.fetchall()]
 
     async def open_by(self, caller: str) -> int:
         """How many open tasks (still holding a code) this caller has."""

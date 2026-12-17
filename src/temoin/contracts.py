@@ -12,6 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field
 Status = Literal["awaiting_clip", "checking", "done", "expired"]
 VerdictWord = Literal["confirmed", "unverified"]
 Mode = Literal["live", "fixture"]
+# What became of one of a worker's tasks: its verdict, or no clip inside the window, or still open, or being checked.
+Outcome = Literal["confirmed", "unverified", "expired", "open", "checking"]
+# A worker id is the only key to its record (there are no accounts), so it must be long enough not to be guessed.
+WORKER_ID: Final = r"^[A-Za-z0-9_.:-]+$"
 
 # Why a clip is unverified, most telling first. The order is the order verdict.decide() checks them in.
 ReasonCode = Literal[
@@ -88,6 +92,16 @@ class CreateTaskArgs(Strict):
         le=1440,
         description="How long the worker has to film and send the clip, in minutes. Default 30.",
     )
+    worker: str | None = Field(
+        default=None,
+        min_length=12,
+        max_length=64,
+        pattern=WORKER_ID,
+        description=(
+            "Optional. Your own private id for the person doing this task, such as a UUID. Témoin keeps a track record "
+            "under it; anyone with the id can read it, so use one others can't guess."
+        ),
+    )
 
 
 class GetVerdictArgs(Strict):
@@ -95,6 +109,15 @@ class GetVerdictArgs(Strict):
     wait: bool = Field(
         default=False,
         description="If true and the verdict is not ready, wait up to 20 seconds for the status to change before answering.",
+    )
+
+
+class GetTrackRecordArgs(Strict):
+    worker: str = Field(
+        min_length=12,
+        max_length=64,
+        pattern=WORKER_ID,
+        description="The same private worker id you passed to create_task.",
     )
 
 
@@ -115,12 +138,38 @@ class Check(Strict):
     at_s: float | None = None
 
 
+class RecordEntry(Strict):
+    """One of a worker's tasks, as their track record shows it."""
+
+    task_id: str
+    created_at: str
+    outcome: Outcome
+    reason_code: str | None = None  # why it is unverified; None otherwise
+    evidence_s: float | None = None
+    page_url: str
+
+
+class TrackRecord(Strict):
+    """What became of every task created under one worker id. open counts tasks still waiting or being checked."""
+
+    tasks: int
+    confirmed: int
+    unverified: int
+    expired: int
+    open: int
+    reasons: dict[str, int]  # unverified reason codes, most frequent first
+    first_seen: str | None
+    last_seen: str | None
+    recent: list[RecordEntry]  # newest first, at most 10
+
+
 class TaskCreated(Strict):
     task_id: str
     code: str
     capture_url: str
     expires_at: str
     say: str
+    track_record: TrackRecord | None = None  # the worker's record before this task, only when a worker was given
 
 
 class VerdictView(Strict):
