@@ -16,7 +16,7 @@ from starlette.responses import Response
 from starlette.routing import BaseRoute, Route
 
 from temoin.brand import wordmark
-from temoin.contracts import CHECK_LABEL, REASON_TEXT, CheckName
+from temoin.contracts import REASON_TEXT
 from temoin.service import Temoin
 from temoin.web import WEB, e, shell
 
@@ -30,17 +30,6 @@ FAKES: Final[list[tuple[str, str, str]]] = [
     ("Two takes stitched", "The code from one take, the action from another", "not_one_take"),
 ]
 
-# The seven checks in the order verdict.decide() applies them, with the refusals each one can return.
-CHECKS: Final[list[tuple[CheckName, list[str]]]] = [
-    ("code", ["wrong_code", "several_codes", "code_not_heard", "code_after_action"]),
-    ("motion", ["screen_replay", "staged_scene", "sound_without_motion", "no_action"]),
-    ("sound", ["no_sound_track", "motion_without_sound"]),
-    ("same_moment", ["out_of_sync"]),
-    ("right_place", ["wrong_place"]),
-    ("one_take", ["not_one_take"]),
-    ("whole_clip", ["unsure", "coverage_gap"]),
-]
-
 QUESTIONS: Final[list[tuple[str, str]]] = [
     ("What does the worker need?", "A phone with a browser. No app, no account."),
     ("Does Astra know the code?", "No. It writes down what it hears, and Témoin compares."),
@@ -52,8 +41,6 @@ QUESTIONS: Final[list[tuple[str, str]]] = [
 
 for _, _, code in FAKES:
     assert code in REASON_TEXT, code  # noqa: S101  a renamed reason must fail at import, not show a stale page
-for name, codes_ in CHECKS:
-    assert name in CHECK_LABEL and all(c in REASON_TEXT for c in codes_), name  # noqa: S101
 
 
 def facts() -> dict[str, Any]:
@@ -97,10 +84,6 @@ def page(app: Temoin) -> str:
     fakes = "".join(
         f'<li class="row"><h3>{e(t)}</h3><p>{e(what)}</p><p class="data refusal">{e(code)}</p></li>' for t, what, code in FAKES
     )
-    checks = "".join(
-        f'<tr><th scope="row">{e(CHECK_LABEL[name])}</th><td class="data">{", ".join(e(c) for c in refusals)}</td></tr>'
-        for name, refusals in CHECKS
-    )
     questions = "".join(f'<li class="row qa"><h3>{e(q)}</h3><p>{e(a)}</p></li>' for q, a in QUESTIONS)
     tested = f.get("tested_clients") or []
     works = f"Tested with {e(', '.join(tested))}." if tested else "Works with any MCP client."
@@ -111,7 +94,7 @@ def page(app: Temoin) -> str:
     return f"""<a class="skip" href="#main">Skip to the page</a>
 <header class="nav wrap">
   <a href="/" class="home-link">{wordmark("nav", small=True)}</a>
-  <nav aria-label="Sections"><a href="#how">How it works</a><a href="#evidence">Evidence</a><a href="#checks">Checks</a><a href="#today">Today</a><a href="#vision">Vision</a></nav>
+  <nav aria-label="Sections"><a href="#how">How it works</a><a href="#evidence">Evidence</a><a href="#today">Today</a><a href="#vision">Vision</a></nav>
   <a class="btn btn-small" href="#connect">Connect your agent</a>
 </header>
 <main id="main">
@@ -148,7 +131,7 @@ def page(app: Temoin) -> str:
 </section>
 
 <section class="section wrap" id="fakes" aria-labelledby="fakes-h">
-  <div class="head-row"><h2 id="fakes-h">Every fake gets its own reason</h2><p>Each of these comes back unverified, and your agent can quote why.</p></div>
+  <div class="head-row"><h2 id="fakes-h">Every fake gets its own reason</h2><p>Seven checks run on every clip. Astra describes what it sees and hears; code decides. Each fake below fails one, and your agent can quote why.</p></div>
   <ul class="rows">{fakes}</ul>
 </section>
 
@@ -184,14 +167,6 @@ def page(app: Temoin) -> str:
       <div class="ev-buttons"><button type="button" class="chip" data-t="1.1">The code, 1.1 s</button><button type="button" class="chip" data-t="4.6">The evidence, 4.6 s</button><button type="button" class="chip" data-play>Play</button></div>
     </div>
   </div>
-</section>
-
-<section class="section wrap" id="checks" aria-labelledby="checks-h">
-  <div class="head-row"><h2 id="checks-h">Seven checks, in order</h2><p>Astra describes, code decides. Any miss means unverified.</p></div>
-  <div class="table-wrap"><table class="checks">
-    <thead><tr><th scope="col">Check</th><th scope="col">Refused as</th></tr></thead>
-    <tbody>{checks}</tbody>
-  </table></div>
 </section>
 
 <section class="section wrap" id="today" aria-labelledby="today-h">

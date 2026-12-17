@@ -138,8 +138,8 @@ async def answer_tool(app: Temoin, name: str, args: dict[str, Any], *, client: s
         except TooManyOpen:
             return _refused(
                 "too_many_open",
-                f"You already have {app.cfg.open_per_caller} open tasks.",
-                "Wait for one to get its verdict or expire, then create the next.",
+                f"This address already holds {app.cfg.open_per_caller} open tasks.",
+                "Try again when some get their verdict or expire.",
             )
         emit("tool.called", {"tool": "create_task", "task_id": t.task_id, "client": client})
         return created_text(t), {"ok": True, **t.model_dump(), "mode": app.mode}, False

@@ -51,7 +51,7 @@ h3 { font: 600 20px/1.3 var(--sans); }
 /* the wordmark: Fraunces 700 with the seal-o (kit: o box 0.56 em wide, 0.035 em each side) */
 .wordmark { display: inline-flex; align-items: baseline; font: 700 30px/1 var(--display); letter-spacing: -0.01em; font-variation-settings: "opsz" 144; color: var(--blue); white-space: nowrap; }
 .nav nav a:hover, .footer-links a { color: var(--blue); }
-.row > .refusal, .checks tbody td.data, .code .dim { color: var(--blue); }
+.row > .refusal, .code .dim { color: var(--blue); }
 .steps li::before, .numbered li::before { color: var(--blue); }
 .wordmark .seal-o { width: 0.56em; height: 0.7em; margin: 0 0.035em; flex: none; }
 .home-link { text-decoration: none; display: inline-flex; }
@@ -148,13 +148,6 @@ h3 { font: 600 20px/1.3 var(--sans); }
 .chip:hover, .chip[aria-pressed="true"] { background: var(--paper); color: var(--blue); }
 .chip:active { transform: scale(0.97); }
 
-/* the checks table, smoothed: grey rows and space, no rules */
-.table-wrap { overflow-x: auto; }
-.checks { width: 100%; border-collapse: separate; border-spacing: 0 8px; min-width: 560px; }
-.checks thead th { font: 600 15px/1.2 var(--sans); text-align: left; padding: 0 24px 4px; }
-.checks tbody th, .checks tbody td { background: var(--grey); padding: 18px 24px; text-align: left; vertical-align: top; }
-.checks tbody th { font: 600 17px/1.35 var(--sans); width: 42%; border-radius: var(--radius) 0 0 var(--radius); }
-.checks tbody td:last-child { border-radius: 0 var(--radius) var(--radius) 0; font-size: 14px; }
 
 /* today and the price */
 .panels { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--col-gap); }
@@ -207,11 +200,6 @@ h3 { font: 600 20px/1.3 var(--sans); }
   .mark-code .when { display: block; }
   .row { padding: 16px 18px; }
   .code { font-size: 11px; padding: 18px 16px; }
-  .checks, .checks tbody { display: block; min-width: 0; }
-  .checks thead { display: none; }
-  .checks tbody tr { display: block; background: var(--grey); border-radius: var(--radius); margin-bottom: 8px; }
-  .checks tbody th, .checks tbody td { display: block; width: auto; background: none; border-radius: 0; padding: 14px 18px 0; }
-  .checks tbody td:last-child { padding: 6px 18px 14px; border-radius: 0; white-space: normal; overflow-wrap: anywhere; }
 }
 /* vision: the roadmap on one line, with the seal-o's dot at each stop */
 .vision { background: var(--blue); color: var(--paper); border-radius: var(--radius); padding: clamp(32px, 5vw, 72px); display: grid; gap: clamp(20px, 2.4vw, 28px); }
