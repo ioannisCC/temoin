@@ -74,7 +74,7 @@ PUSH: Final = frozenset(
 )
 SKILLS: Final = {t.name: t for t in TOOLS}
 EXAMPLES: Final[Mapping[str, list[str]]] = {
-    "create_task": ["Drop the parcel in the bin"],
+    "create_task": ["Drop the brown parcel into the green bin by the front door"],
     "get_verdict": ["t_8Hk2pQwzAb"],
     "get_track_record": ['{"skill": "get_track_record", "worker": "w_3f9c2a7e5b1d4e08"}'],
 }

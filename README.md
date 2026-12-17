@@ -16,7 +16,7 @@ it in one take saying a one-time code, GPT-6.3 Astra watches and listens to the 
 
 ## How it works
 
-1. **The agent opens a task.** `create_task("Drop the parcel in the bin")` returns a spoken code such as
+1. **The agent opens a task.** `create_task("Drop the parcel in the green bin")` returns a spoken code such as
    `amber four` and a capture link for the worker.
 2. **The worker films one take** on that link, in any phone browser: the code first, then the task.
 3. **Astra watches and listens.** Témoin serves every read itself: the whole clip at 2 frames a second with its
@@ -38,6 +38,10 @@ it in one take saying a one-time code, GPT-6.3 Astra watches and listens to the 
 | The code from one take, the action from another | `unverified`, `not_one_take` |
 
 ## Connect
+
+Name the exact object and place in the task ("the call button under the 18 sign", not "the button"): the action is
+checked against those words, so a vague task lets the wrong object or place pass.
+
 
 | Surface | Address |
 |---|---|

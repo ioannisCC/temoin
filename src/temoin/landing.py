@@ -106,6 +106,10 @@ QUESTIONS: Final[list[tuple[str, str]]] = [
     ("What does the worker need?", "A phone with a browser. No app, no account."),
     ("Does Astra know the code?", "No. It writes down what it hears, and Témoin compares."),
     ("What if Astra isn't sure?", "The answer is unverified. Your agent asks for a new take."),
+    (
+        "How should my agent word the task?",
+        "Name the exact object and place. The action is checked against those words, so a vague task lets the wrong button pass.",
+    ),
     ("Why a spoken code?", "It ties the clip to one task. A replayed clip carries the wrong one."),
     ("Which tasks work?", "Tested: a parcel into a bin, a button press, a box lid. Others run the same checks, untested."),
     (
@@ -144,7 +148,7 @@ def _measured(f: dict[str, Any]) -> str:
     return out
 
 
-CODE_PANEL: Final = """<span class="dim">agent  </span>create_task("Drop the parcel in the bin")
+CODE_PANEL: Final = """<span class="dim">agent  </span>create_task("Drop the parcel in the green bin")
 <span class="dim">témoin </span>code        "amber four"
        capture_url "…/c/t_8Hk2pQwz?k=…"
 
@@ -187,7 +191,7 @@ def page(app: Temoin) -> str:
     </div>
   </div>
   <figure class="band" id="band" aria-label="A clip read as nine scan lines. GPT-6.3 Astra reads the whole clip, then the two seconds around the drop. At 4.6 seconds the parcel is seen landing and heard, so the lines are cut there: confirmed.">
-    <div class="band-top"><span class="band-task">Drop the parcel in the bin</span><span class="band-status meta" aria-hidden="true">Read twice by GPT-6.3 Astra, 7 of 7 checks passed</span><button class="replay" type="button" hidden>Replay</button></div>
+    <div class="band-top"><span class="band-task">Drop the parcel in the green bin</span><span class="band-status meta" aria-hidden="true">Read twice by GPT-6.3 Astra, 7 of 7 checks passed</span><button class="replay" type="button" hidden>Replay</button></div>
     <div class="strip">
       {stripes}
       <span class="read-2" aria-hidden="true"></span>

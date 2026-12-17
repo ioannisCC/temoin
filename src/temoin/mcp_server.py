@@ -51,7 +51,8 @@ TOOLS: Final = [
         description=(
             "Start a check of a physical task a person will do, before you pay them. Returns a one-time spoken code, "
             "a capture_url to send the worker (it opens their phone camera), and when the window closes. "
-            "Use this, not a photo request: a photo of the end state proves nothing about who did it or when."
+            "Use this, not a photo request: a photo of the end state proves nothing about who did it or when. "
+            "Name the exact object and place in the description: the action is checked against those words."
         ),
         input_schema=CreateTaskArgs.model_json_schema(),
         _meta=cards.tool_meta(),

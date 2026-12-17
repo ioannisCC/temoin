@@ -84,7 +84,11 @@ class CreateTaskArgs(Strict):
     description: str = Field(
         min_length=3,
         max_length=200,
-        description="The physical task the worker must film, in plain words, e.g. 'Drop the parcel in the bin'.",
+        description=(
+            "The physical task the worker must film. Name the exact object and place, e.g. 'Drop the brown parcel "
+            "into the green bin by the front door'. The action is checked against these words, so a vague task lets "
+            "the wrong object or place pass."
+        ),
     )
     window_minutes: int = Field(
         default=30,
