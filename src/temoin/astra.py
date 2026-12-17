@@ -95,7 +95,10 @@ class Astra:
             if usage["input_tokens"] > self.max_input_tokens:
                 return CheckResult(None, reads, usage, error="token budget reached before a report")
             outputs = [await self._serve(c, clip, meta, reads) for c in calls]
-            resp = await self._create(previous_response_id=_get(resp, "id"), input=outputs)
+            # The last turn may not read again: it must report from the reads it has (sealed C1 and C8 ran out of
+            # turns with no report at all, 2026-12-17).
+            last = {"tool_choice": "none"} if usage["steps"] >= MAX_STEPS - 1 else {}
+            resp = await self._create(previous_response_id=_get(resp, "id"), input=outputs, **last)
 
         if _get(resp, "status") not in (None, "completed"):
             return CheckResult(None, reads, usage, error=f"response {_get(resp, 'status')}")  # e.g. hit the token limit

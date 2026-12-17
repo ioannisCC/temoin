@@ -19,7 +19,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 from pydantic import ValidationError
 
-from temoin import codes, media
+from temoin import astra, codes, media
 from temoin.astra import Astra
 from temoin.fixtures import whole_clip_reads
 from temoin.verdict import Observation, decide
@@ -131,15 +131,18 @@ async def test_the_daily_cap_refuses_before_reading_the_clip(tmp_path: Path, cli
 class FakeResponses:
     """Plays the Responses API: a metadata call, a whole-clip read, a read past the end, then the report."""
 
-    def __init__(self, report: dict[str, Any], *, rounds: int = 3) -> None:
+    def __init__(self, report: dict[str, Any], *, rounds: int = 3, obeys_no_tools: bool = False) -> None:
         self.report = report
         self.rounds = rounds
+        self.obeys_no_tools = obeys_no_tools  # answers with the report when tool_choice is "none"
         self.sent: list[dict[str, Any]] = []
 
     async def create(self, **params: Any) -> dict[str, Any]:
         self.sent.append(params)
         n = len(self.sent)
         usage = {"input_tokens": 1000, "output_tokens": 50}
+        if self.obeys_no_tools and params.get("tool_choice") == "none":
+            return {"id": "rz", "status": "completed", "usage": usage, "output_text": json.dumps(self.report)}
         if n == 1:
             return {"id": "r1", "usage": usage, "output": [{"type": "video_metadata_call", "call_id": "m"}]}
         if n == 2:
@@ -174,6 +177,17 @@ async def test_the_read_loop_serves_reads_by_the_rules_and_parses_the_report(cli
     past_end = fake.sent[3]["input"][0]["output"]
     assert isinstance(past_end, str) or past_end.get("frames")  # never an output with no frame when frames were asked
     assert result.reads[0].start_s == 0 and result.reads[0].end_s == pytest.approx(meta.duration_s)
+
+
+async def test_the_last_turn_must_report_from_the_reads_it_has(clip: Path) -> None:
+    """A model that keeps asking to read is told, on its last turn, that it may not: it reports instead."""
+    meta = await media.probe(clip)
+    report = {**heard(CODE).model_dump(), "code_at_s": 0.5, "action_at_s": 1.0, "sound_at_s": 1.0}
+    fake = FakeResponses(report, rounds=50, obeys_no_tools=True)
+    result = await astra_with(fake).check(clip, meta, "Drop the parcel in the bin")
+    assert result.error is None and result.observation is not None
+    assert fake.sent[-1].get("tool_choice") == "none" and all("tool_choice" not in p for p in fake.sent[:-1])
+    assert len(fake.sent) == astra.MAX_STEPS
 
 
 async def test_the_step_limit_ends_without_a_report(clip: Path) -> None:
