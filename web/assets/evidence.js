@@ -4,14 +4,27 @@
   if (!main) return;
   const task = main.dataset.task;
 
-  function layReads() {
-    const reads = [...main.querySelectorAll(".lanes .read")];
-    reads.forEach((el, i) => {
-      el.style.setProperty("--a", el.dataset.a);
-      el.style.setProperty("--b", el.dataset.b);
-      el.style.setProperty("--row", String(i % 4));
-      const fps = parseFloat(el.dataset.fps || "0");
-      el.style.setProperty("--o", String(Math.min(1, 0.35 + fps / 12)));
+  // The timeline: a playhead that follows the player, and a click anywhere jumps there.
+  function wireTimeline() {
+    const tl = main.querySelector(".timeline");
+    const svg = tl?.querySelector("svg.tl");
+    const head = svg?.querySelector(".playhead");
+    const video = main.querySelector("video.clip");
+    if (!tl || !svg || !head || !video) return;
+    const d = parseFloat(tl.dataset.duration || "0");
+    const place = () => {
+      const x = `${Math.max(0, Math.min(1, video.currentTime / d)) * 100}%`;
+      head.setAttribute("x1", x);
+      head.setAttribute("x2", x);
+    };
+    video.addEventListener("timeupdate", place);
+    video.addEventListener("play", () => svg.classList.add("playing"));
+    video.addEventListener("seeked", () => { svg.classList.add("playing"); place(); });
+    svg.addEventListener("click", (ev) => {
+      const r = svg.getBoundingClientRect();
+      const t = ((ev.clientX - r.left) / r.width) * d;
+      video.currentTime = Math.max(0, Math.min(d, t));
+      place();
     });
   }
 
@@ -45,7 +58,7 @@
     }
   }
 
-  layReads();
+  wireTimeline();
   if (main.dataset.status === "checking" || main.dataset.status === "awaiting_clip") follow();
   const t = parseFloat(new URLSearchParams(location.search).get("t") || "NaN");
   if (!Number.isNaN(t)) main.querySelector("video.clip")?.addEventListener("loadedmetadata", () => seek(t), { once: true });

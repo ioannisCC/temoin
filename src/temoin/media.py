@@ -165,3 +165,46 @@ async def audio(path: Path, start_s: float, end_s: float) -> bytes:
         timeout_s=60,
     )  # fmt: skip
     return out
+
+
+_YAVG = re.compile(rb"pts_time:([0-9.]+)\s*\n[^\n]*lavfi\.signalstats\.YAVG=([0-9.]+)")
+_RMS = re.compile(rb"pts_time:([0-9.]+)\s*\n[^\n]*lavfi\.astats\.Overall\.RMS_level=(-?[0-9.]+|-inf)")
+TRACE_STEP_S = 0.1
+
+
+def _bucket(points: list[tuple[float, float]], duration_s: float) -> list[float]:
+    n = max(1, math.ceil(duration_s / TRACE_STEP_S))
+    out = [0.0] * n
+    for t, v in points:
+        i = min(n - 1, max(0, int(t / TRACE_STEP_S)))
+        out[i] = max(out[i], v)
+    return out
+
+
+async def traces(path: Path, duration_s: float, has_audio: bool) -> dict[str, object]:
+    """Measured, not modelled: how much the picture changes and how loud the clip is, every 0.1 s, each 0 to 1.
+
+    Motion is the mean brightness difference between consecutive frames (scaled to the clip's own peak); sound is
+    the RMS level mapped from -60 dB (0) to 0 dB (1). The evidence page draws both on the clip's timeline.
+    """
+    _, err = await _run(
+        [FFMPEG, "-hide_banner", "-i", str(path), "-an", "-vf",
+         "scale=96:-2,format=gray,tblend=all_mode=difference,signalstats,metadata=print:key=lavfi.signalstats.YAVG",
+         "-f", "null", "-"],
+        timeout_s=120,
+    )  # fmt: skip
+    motion = _bucket([(float(t), float(v)) for t, v in _YAVG.findall(err)], duration_s)
+    peak = max(motion) or 1.0
+    motion = [round(v / peak, 3) for v in motion]
+    sound = [0.0] * len(motion)
+    if has_audio:
+        _, err = await _run(
+            [FFMPEG, "-hide_banner", "-i", str(path), "-vn", "-af",
+             "asetnsamples=n=1600,astats=metadata=1:reset=1,ametadata=print:key=lavfi.astats.Overall.RMS_level",
+             "-f", "null", "-"],
+            timeout_s=120,
+        )  # fmt: skip
+        pts = [(float(t), max(0.0, min(1.0, (float(v) + 60) / 60)) if v != b"-inf" else 0.0) for t, v in _RMS.findall(err)]
+        sound = [round(v, 3) for v in _bucket(pts, duration_s)][: len(motion)]
+        sound += [0.0] * (len(motion) - len(sound))
+    return {"step_s": TRACE_STEP_S, "motion": motion, "sound": sound}

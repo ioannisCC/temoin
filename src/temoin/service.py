@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import secrets
 import shutil
 from dataclasses import dataclass, field
@@ -122,6 +123,11 @@ class Temoin:
         except media.MediaError as e:
             emit("clip.unreadable", {"task_id": task_id, "error": str(e)[:200]})
             return "unreadable"
+        try:
+            measured = await media.traces(dst, meta.duration_s, meta.has_audio)
+            await asyncio.to_thread(self.traces_path(task_id).write_text, json.dumps(measured))
+        except media.MediaError as e:  # the traces only draw the page; the check does not need them
+            emit("clip.traces_failed", {"task_id": task_id, "error": str(e)[:200]})
         attached = await self.store.attach_clip(
             task_id, clip_path=str(dst), sha256=sha, duration_s=meta.duration_s, received_at=received
         )
@@ -202,6 +208,18 @@ class Temoin:
     async def drain(self) -> None:
         if self._running:
             await asyncio.gather(*self._running, return_exceptions=True)
+
+    def traces_path(self, task_id: str) -> Path:
+        return self.clips / f"{task_id}.traces.json"
+
+    def traces(self, task_id: str) -> dict[str, Any] | None:
+        """The measured motion and sound traces drawn on the evidence page (not part of the agents' contract)."""
+        f = self.traces_path(task_id)
+        try:
+            data: dict[str, Any] = json.loads(f.read_text())
+        except (OSError, ValueError):
+            return None
+        return data
 
     # -- the one view ------------------------------------------------------------------------------------------------
 

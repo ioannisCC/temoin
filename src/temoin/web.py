@@ -9,7 +9,7 @@ from __future__ import annotations
 import html
 import secrets
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from starlette.requests import Request
 from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Response
@@ -22,7 +22,7 @@ from temoin.log import emit
 from temoin.service import UPLOAD_TEXT, Temoin
 
 WEB: Final = Path(__file__).resolve().parents[2] / "web"
-ASSET_V: Final = "2"  # bump on every visible change: new bytes, new URL
+ASSET_V: Final = "4"  # bump on every visible change: new bytes, new URL
 
 CSP: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; "
@@ -77,22 +77,72 @@ def verdict_block(v: VerdictView) -> str:
     )
 
 
-def reads_block(v: VerdictView) -> str:
-    if not v.reads or not v.duration_s:
+def _path(values: list[float], *, top: float, height: float, up: bool) -> str:
+    """An area path over 0..1000 x, for a 0..1 series: up from a baseline (motion) or down from it (sound)."""
+    if not values:
         return ""
+    n = len(values)
+    base = top + (height if up else 0.0)
+    pts = [(i * 1000 / max(1, n - 1), base - v * height if up else base + v * height) for i, v in enumerate(values)]
+    line = " ".join(f"{x:.1f},{y:.1f}" for x, y in pts)
+    return f"M0,{base:.1f} L{line} L1000,{base:.1f} Z"
+
+
+def timeline_block(v: VerdictView, traces: dict[str, Any] | None) -> str:
+    """The clip's timeline: measured motion above, measured sound below, the code and the evidence second marked, and
+    every read Astra made as a lane. Everything is positioned in SVG, so no inline style is needed (strict CSP)."""
     d = v.duration_s
-    bars = "".join(
-        f'<span class="read {"frames" if r.frames else ""} {"audio" if r.audio else ""}" '
-        f'data-a="{r.start_s / d:.4f}" data-b="{min(r.end_s, d) / d:.4f}" data-fps="{r.fps or 0:g}" title="{r.start_s:.1f}–{r.end_s:.1f} s'
-        f'{f", {r.fps:g} fps" if r.fps else ""}{", sound" if r.audio else ""}"></span>'
-        for r in v.reads
+    if not d:
+        return ""
+
+    def pct(t: float) -> str:
+        return f"{max(0.0, min(1.0, t / d)) * 100:.3f}%"
+
+    motion = [float(x) for x in (traces or {}).get("motion", [])]
+    sound = [float(x) for x in (traces or {}).get("sound", [])]
+    traces_svg = (
+        f'<svg class="traces" x="0" y="0" width="100%" height="120" viewBox="0 0 1000 120" preserveAspectRatio="none">'
+        f'<path class="motion" d="{_path(motion, top=4, height=54, up=True)}"/>'
+        f'<path class="sound" d="{_path(sound, top=62, height=54, up=False)}"/></svg>'
+        if motion
+        else ""
+    )
+    marks = ""
+    code_at = next((c.at_s for c in v.checks if c.name == "code" and c.at_s is not None), None)
+    if code_at is not None:
+        marks += (
+            f'<line class="m-code" x1="{pct(code_at)}" x2="{pct(code_at)}" y1="0" y2="120"/>'
+            f'<text class="t-code" x="{pct(code_at)}" y="136" text-anchor="middle">code</text>'
+        )
+    if v.evidence_s is not None:
+        marks += (
+            f'<line class="m-evidence" x1="{pct(v.evidence_s)}" x2="{pct(v.evidence_s)}" y1="0" y2="120"/>'
+            f'<text class="t-evidence" x="{pct(v.evidence_s)}" y="136" text-anchor="middle">{v.evidence_s:.1f} s</text>'
+        )
+    lanes = "".join(
+        f'<rect class="read{" frames" if r.frames else ""}{" audio" if r.audio else ""}" x="{pct(r.start_s)}" '
+        f'y="{150 + (i % 4) * 9}" width="{max(0.0, (min(r.end_s, d) - r.start_s) / d) * 100:.3f}%" height="5" rx="2.5">'
+        f"<title>{r.start_s:.1f}–{r.end_s:.1f} s{f', {r.fps:g} fps' if r.fps else ''}{', sound' if r.audio else ''}</title></rect>"
+        for i, r in enumerate(v.reads)
     )
     rows = "".join(
         f"<li><span>{r.start_s:.1f}–{r.end_s:.1f} s</span><span>{f'{r.fps:g} fps' if r.fps else 'no frames'}</span>"
         f"<span>{'sound' if r.audio else 'no sound'}</span></li>"
         for r in v.reads
     )
-    return f'<section class="reads"><h2>What Astra read</h2><div class="lanes">{bars}</div><ol>{rows}</ol></section>'
+    legend = (
+        '<p class="legend"><span class="k motion">Motion</span><span class="k sound">Sound</span>'
+        '<span class="k read">What Astra read</span><span class="src">Motion and sound measured from the clip by Témoin; '
+        "reads logged as Astra made them.</span></p>"
+    )
+    height = 150 + max(1, min(4, len(v.reads))) * 9 + 6
+    return (
+        f'<section class="timeline" data-duration="{d}"><svg class="tl" width="100%" height="{height}" role="img" '
+        f'aria-label="Motion and sound over {d:.1f} seconds, with the evidence second marked">'
+        f'{traces_svg}<line class="axis" x1="0" x2="100%" y1="62" y2="62"/>{marks}{lanes}'
+        f'<line class="playhead" x1="0" x2="0" y1="0" y2="120"/></svg>'
+        f'<div class="ticks"><span>0 s</span><span>{d:.1f} s</span></div>{legend}<ol class="readlist">{rows}</ol></section>'
+    )
 
 
 def routes(app: Temoin) -> list[BaseRoute]:
@@ -193,13 +243,13 @@ def routes(app: Temoin) -> list[BaseRoute]:
             if v.status in ("checking", "done")
             else '<div class="clip empty">No clip yet</div>'
         )
-        body = f"""<main class="evidence" data-task="{e(v.task_id)}" data-status="{e(v.status)}">
+        body = f"""<main class="evidence verdict-{e(v.verdict or v.status)}" data-task="{e(v.task_id)}" data-status="{e(v.status)}">
 <header class="brand"><a href="/" class="wordmark">Témoin</a><span class="mode">{e(v.mode)}</span></header>
-<p class="kicker">Task {e(v.task_id)}</p>
+<p class="kicker">Task <span class="id">{e(v.task_id)}</span></p>
 <h1 class="task">{e(v.description)}</h1>
 <div class="stage"><figure class="player">{player}<div class="scrub" aria-hidden="true"></div></figure>
 <div class="result">{verdict_block(v)}</div></div>
-{reads_block(v)}
+{timeline_block(v, app.traces(v.task_id))}
 </main>"""
         return shell(f"{(v.verdict or v.status).title()} · Témoin", body, script="evidence.js", page="evidence")
 
@@ -208,7 +258,7 @@ def routes(app: Temoin) -> list[BaseRoute]:
         if v is None:
             return JSONResponse({"ok": False, "refusal": "not_found"}, status_code=404)
         return JSONResponse(
-            {"ok": True, **v.model_dump(), "html": verdict_block(v), "reads_html": reads_block(v)},
+            {"ok": True, **v.model_dump(), "html": verdict_block(v), "timeline_html": timeline_block(v, app.traces(v.task_id))},
             headers={"cache-control": "no-store"},
         )
 
