@@ -111,7 +111,7 @@ def page(app: Temoin) -> str:
     return f"""<a class="skip" href="#main">Skip to the page</a>
 <header class="nav wrap">
   <a href="/" class="home-link">{wordmark("nav", small=True)}</a>
-  <nav aria-label="Sections"><a href="#how">How it works</a><a href="#evidence">Evidence</a><a href="#checks">Checks</a><a href="#today">Today</a></nav>
+  <nav aria-label="Sections"><a href="#how">How it works</a><a href="#evidence">Evidence</a><a href="#checks">Checks</a><a href="#today">Today</a><a href="#vision">Vision</a></nav>
   <a class="btn btn-small" href="#connect">Connect your agent</a>
 </header>
 <main id="main">
@@ -204,6 +204,20 @@ def page(app: Temoin) -> str:
   <div class="price"><p class="price-now">{e(f.get("pricing_now", ""))}</p><p>{e(f.get("pricing_later", ""))}</p></div>
 </section>
 
+<section class="section wrap" id="vision" aria-labelledby="vision-h">
+  <div class="vision">
+    <h2 id="vision-h">Receipts for the physical world</h2>
+    <p class="vision-lede">Agents will hire people for more and more of the work they can't do themselves. We want every one of those jobs to end in a receipt the agent can trust before it pays.</p>
+    <ol class="road" data-road>
+      <li class="road-now"><span class="road-when">Today</span><h3>The witness</h3><p>One clip, one spoken code, a verdict to the second.</p></li>
+      <li><span class="road-when">Next</span><h3>Pay on the receipt</h3><p>A confirmed verdict releases the agent's payment.</p></li>
+      <li><span class="road-when">Then</span><h3>A track record</h3><p>Receipts add up for each worker, so good work gets trusted and paid faster.</p></li>
+      <li><span class="road-when">Later</span><h3>Any job you can film</h3><p>Deliveries, repairs, inspections. Live video when the job is worth more.</p></li>
+    </ol>
+    <p class="vision-note">Today is live. The rest is designed, not built.</p>
+  </div>
+</section>
+
 <section class="section wrap" id="connect" aria-labelledby="connect-h">
   <div class="connect">
     <div class="connect-text">
@@ -231,7 +245,6 @@ def page(app: Temoin) -> str:
 </main>
 <footer class="footer wrap">
   <a href="/" class="home-link">{wordmark("foot", small=True)}</a>
-  <p class="footer-line">Receipts for the physical world</p>
   <span class="footer-links"><a href="/llms.txt">llms.txt</a><a href="{repo}">GitHub</a><span>Built with GPT-6.3 Astra</span></span>
 </footer>"""
 

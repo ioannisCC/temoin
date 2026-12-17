@@ -190,3 +190,15 @@
   if (typeof mc.registerTool === "function") tools.forEach((t) => { try { mc.registerTool(t); } catch (e) { /* already registered */ } });
   else mc.provideContext({ tools });
 })();
+
+// The vision roadmap draws its line once, when it scrolls into view. Without this script it shows drawn.
+(() => {
+  "use strict";
+  const road = document.querySelector("[data-road]");
+  if (!road || !("IntersectionObserver" in window) || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  road.setAttribute("data-armed", "");
+  const io = new IntersectionObserver((seen) => {
+    if (seen.some((s) => s.isIntersecting)) { road.classList.add("in"); io.disconnect(); }
+  }, { threshold: 0.4 });
+  io.observe(road);
+})();
