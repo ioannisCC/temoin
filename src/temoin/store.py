@@ -41,6 +41,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   mode             TEXT NOT NULL CHECK (mode IN ('live', 'fixture')),
   updated_at       TEXT NOT NULL
 );
+CREATE INDEX IF NOT EXISTS tasks_sha ON tasks (clip_sha256);
 CREATE TABLE IF NOT EXISTS events (
   seq     INTEGER PRIMARY KEY AUTOINCREMENT,
   at      TEXT NOT NULL,
@@ -157,10 +158,37 @@ class Store:
         )
         return cur.rowcount == 1
 
-    async def stuck(self) -> list[str]:
-        """Tasks left in 'checking' by a restart: the check ran in memory and died with the process."""
-        cur = await self._run("SELECT id FROM tasks WHERE status = 'checking' ORDER BY created_at")
+    async def stuck(self, older_than_s: float = 0) -> list[str]:
+        """Tasks in 'checking' (since a restart, or longer than older_than_s): a check runs in memory only."""
+        cutoff = iso(datetime.fromtimestamp(now_utc().timestamp() - older_than_s, UTC))
+        cur = await self._run("SELECT id FROM tasks WHERE status = 'checking' AND updated_at <= ? ORDER BY created_at", (cutoff,))
         return [r["id"] for r in cur.fetchall()]
+
+    async def open_codes(self) -> set[str]:
+        """Codes held by tasks still open (no clip yet and inside their window, or being checked)."""
+        cur = await self._run(
+            "SELECT code FROM tasks WHERE status = 'checking' OR (status = 'awaiting_clip' AND expires_at > ?)", (iso(now_utc()),)
+        )
+        return {r["code"] for r in cur.fetchall()}
+
+    async def recent_codes(self, hours: float = 24) -> set[str]:
+        """Codes handed out in the last `hours`, whatever became of their tasks: a finished task's code rests."""
+        since = iso(datetime.fromtimestamp(now_utc().timestamp() - hours * 3600, UTC))
+        cur = await self._run("SELECT DISTINCT code FROM tasks WHERE created_at >= ?", (since,))
+        return {r["code"] for r in cur.fetchall()}
+
+    async def clip_with_sha(self, sha256: str) -> str | None:
+        """The task that already holds a clip with these exact bytes, if any."""
+        cur = await self._run("SELECT id FROM tasks WHERE clip_sha256 = ? ORDER BY clip_received_at LIMIT 1", (sha256,))
+        row = cur.fetchone()
+        return str(row["id"]) if row else None
+
+    async def clips_today(self) -> int:
+        """Clips received since midnight UTC: the daily check cap counts these."""
+        cur = await self._run(
+            "SELECT COUNT(*) AS n FROM tasks WHERE clip_received_at >= ?", (now_utc().strftime("%Y-%m-%dT00:00:00Z"),)
+        )
+        return int(cur.fetchone()["n"])
 
     async def recent_done(self, limit: int = 12) -> list[TaskRow]:
         cur = await self._run("SELECT * FROM tasks WHERE status = 'done' ORDER BY updated_at DESC LIMIT ?", (limit,))

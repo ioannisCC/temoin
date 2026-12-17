@@ -31,6 +31,7 @@ class Settings:
     verify_timeout_s: float = 240.0
     max_reads: int = 10
     max_input_tokens: int = 120_000
+    daily_checks: int = 400
     reasoning: str = "medium"
     openai_api_key: str | None = field(default=None, repr=False)
     commit: str | None = None
@@ -51,6 +52,7 @@ class Settings:
             "verify_timeout_s": self.verify_timeout_s,
             "max_reads": self.max_reads,
             "reasoning": self.reasoning,
+            "daily_checks": self.daily_checks,
             "openai_api_key": "set" if self.openai_api_key else "absent",
             "commit": self.commit,
             "sources": self.sources,
@@ -112,6 +114,7 @@ def from_env(env: dict[str, str] | None = None) -> Settings:
             _number(_read(e, "TEMOIN_MAX_INPUT_TOKENS", src), "TEMOIN_MAX_INPUT_TOKENS", 120_000, 5_000, 1_000_000)
         ),
         reasoning=reasoning,
+        daily_checks=int(_number(_read(e, "TEMOIN_DAILY_CHECKS", src), "TEMOIN_DAILY_CHECKS", 400, 1, 100_000)),
         openai_api_key=_read(e, "OPENAI_API_KEY", src),
         commit=(e.get("RAILWAY_GIT_COMMIT_SHA") or _commit_file())[:7] or None,
         sources=src,

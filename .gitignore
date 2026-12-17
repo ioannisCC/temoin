@@ -21,3 +21,7 @@ __pycache__/
 .pytest_cache/
 node_modules/
 COMMIT
+
+# owner drops (brand kits, reference bundles): local only
+*.zip
+Témoin brand kit*.md

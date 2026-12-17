@@ -57,10 +57,10 @@ def heard(code: str) -> Observation:
 
 
 @asynccontextmanager
-async def started(tmp_path: Path) -> AsyncIterator[tuple[httpx.AsyncClient, FakeChecker, Temoin]]:
+async def started(tmp_path: Path, **over: Any) -> AsyncIterator[tuple[httpx.AsyncClient, FakeChecker, Temoin]]:
     """The app with its lifespan, inside the test's own task (anyio cancel scopes must exit where they entered)."""
     checker = FakeChecker()
-    a: Starlette = make_app(Settings(data_dir=tmp_path, public_url="http://localhost:8080"), checker=checker)
+    a: Starlette = make_app(Settings(data_dir=tmp_path, public_url="http://localhost:8080", **over), checker=checker)
     async with a.router.lifespan_context(a):
         async with httpx.AsyncClient(transport=httpx.ASGITransport(app=a), base_url="http://localhost:8080") as c:
             yield c, checker, a.state.temoin
@@ -96,10 +96,11 @@ async def _round_trip(c: httpx.AsyncClient, checker: FakeChecker, temoin_: Temoi
     again = await c.post(f"/c/{t['task_id']}/clip", params={"k": k}, content=clip.read_bytes())
     assert again.status_code == 409  # one clip per task: a retake is a new task
 
-    # The replay: the same clip, sent for a new task. The checker still hears the first task's code.
+    # The replay: the take re-filmed for a new task (new bytes), so the checker still hears the first task's code.
     t2 = await call(c, "create_task", {"description": "Drop the parcel in the bin"})
     k2 = parse_qs(urlsplit(t2["capture_url"]).query)["k"][0]
-    assert (await c.post(f"/c/{t2['task_id']}/clip", params={"k": k2}, content=clip.read_bytes())).status_code == 200
+    refilmed = clip.read_bytes() + b"\0" * 16  # trailing bytes: the same picture, another file
+    assert (await c.post(f"/c/{t2['task_id']}/clip", params={"k": k2}, content=refilmed)).status_code == 200
     await temoin_.drain()
     v2 = await call(c, "get_verdict", {"task_id": t2["task_id"]})
     assert (v2["verdict"], v2["reason_code"]) == ("unverified", "wrong_code")

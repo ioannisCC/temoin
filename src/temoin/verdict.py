@@ -22,7 +22,7 @@ MAX_GAP_S: Final = 1.0  # largest unread stretch the guard forgives (frame spaci
 class Observation(BaseModel):
     """What Astra reports about one clip: observations only, no verdict. Parsed from structured output."""
 
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    model_config = ConfigDict(extra="forbid", frozen=True, allow_inf_nan=False)
 
     spoken_code: str = Field(description="The two-word code spoken on the clip, verbatim, or empty if none.")
     code_at_s: float | None = Field(description="Second the code is spoken, or null.")
@@ -33,6 +33,10 @@ class Observation(BaseModel):
     sound_at_s: float | None = Field(description="Second that sound is heard, or null.")
     end_state_at_start: bool = Field(description="The task's end state is already in place before the action.")
     one_take: bool = Field(description="One continuous shot: no cut, jump or splice between the code and the action.")
+    screen_or_playback: bool = Field(
+        default=False,
+        description="The action is shown on a screen, monitor, phone or print being filmed, not in front of the camera.",
+    )
     confidence: Literal["high", "medium", "low"]
     observed: str = Field(max_length=240, description="One plain sentence: what happens in the clip.")
 
@@ -92,13 +96,23 @@ def decide(
         return done("no_sound_track")
     if obs is None:
         return done("check_failed")
+    seconds = (obs.code_at_s, obs.action_at_s, obs.sound_at_s)
+    if any(t is not None and not (0.0 <= t <= duration_s + 0.25) for t in seconds):
+        return done("unsure", "A reported second falls outside the clip.")
 
-    # 1. The code: the task's own, spoken, before the action. A different valid code means another task's clip.
-    if not codes.heard(code, obs.spoken_code):
+    # 1. The code: the task's own, alone, spoken, before the action. A different code means another task's clip.
+    heard, other = codes.match(code, obs.spoken_code)
+    if heard != "heard":
         results["code"] = (False, obs.code_at_s)
-        if codes.is_valid(obs.spoken_code):
-            return done("wrong_code", f"Heard “{' '.join(codes.normalise(obs.spoken_code))}”, expected “{code}”.")
+        if heard == "wrong_code":
+            return done("wrong_code", f"Heard “{other}”, expected “{code}”.")
+        if heard == "several_codes":
+            return done("several_codes")
         return done("code_not_heard", f"Expected “{code}”.")
+    if obs.screen_or_playback:
+        results["code"] = (True, obs.code_at_s)
+        results["motion"] = (False, obs.action_at_s)
+        return done("screen_replay")
 
     # 2. Motion and sound: both, about the same thing, at the same moment, in the right place.
     if obs.end_state_at_start and obs.sound_heard:
@@ -127,7 +141,7 @@ def decide(
         results["right_place"] = (False, obs.action_at_s)
         return done("wrong_place", f"At {_s(obs.action_at_s)}.")
     results["right_place"] = (True, obs.action_at_s)
-    if obs.action_at_s is None or obs.sound_at_s is None or abs(obs.action_at_s - obs.sound_at_s) > SYNC_TOLERANCE_S:
+    if obs.action_at_s is None or obs.sound_at_s is None or not abs(obs.action_at_s - obs.sound_at_s) <= SYNC_TOLERANCE_S:
         results["code"] = (True, obs.code_at_s)
         results["same_moment"] = (False, obs.action_at_s)
         return done("out_of_sync", f"Seen at {_s(obs.action_at_s)}, heard at {_s(obs.sound_at_s)}.")
@@ -164,3 +178,9 @@ def decide(
         f"At {_s(evidence)} the action is seen and its sound heard in the same second, in one continuous take."
     )
     return Decision("confirmed", None, reason, evidence, checks)
+
+
+def refuse(reason: ReasonCode, detail: str = "") -> Decision:
+    """An unverified decision made without Astra's report (a reused clip, a swept check): every check not reached."""
+    checks = [Check(name=n, label=CHECK_LABEL[n], passed=None) for n in CHECK_LABEL]
+    return Decision("unverified", reason, f"{REASON_TEXT[reason]}{' ' + detail if detail else ''}", None, checks)

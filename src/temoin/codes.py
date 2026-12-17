@@ -1,7 +1,8 @@
 """The one-time spoken code: how it is made and how a heard phrase is matched to it.
 
-Decision hidden here: what counts as "the code was said". Astra transcribes; this module decides,
-so a sampled transcript never decides a verdict on its own (the model proposes, code decides).
+Decision hidden here: what counts as "the code was said". Astra transcribes; this module decides, so a sampled
+transcript never decides a verdict on its own (the model proposes, code decides). A transcript must hold exactly one
+code, and it must be the task's: a list of codes recited in the hope that one matches is not the code.
 """
 
 from __future__ import annotations
@@ -9,51 +10,59 @@ from __future__ import annotations
 import re
 import secrets
 import unicodedata
+from collections.abc import Collection
+from typing import Final, Literal
 
-# Two short lists of words that sound unlike each other in a noisy room.
-# 16 x 8 = 128 codes; the expiry window, not the code space, carries the security.
-WORDS: tuple[str, ...] = (
-    "amber",
-    "cobalt",
-    "copper",
-    "coral",
-    "crimson",
-    "ivory",
-    "jade",
-    "olive",
-    "onyx",
-    "pearl",
-    "ruby",
-    "scarlet",
-    "silver",
-    "topaz",
-    "violet",
-    "walnut",
-)
-NUMBERS: tuple[str, ...] = ("two", "three", "four", "five", "six", "seven", "eight", "nine")
-_DIGITS = {str(i): w for i, w in enumerate(("zero", "one", *NUMBERS), start=0)}
+# Two lists of words that sound unlike each other in a noisy room: 32 x 8 = 256 codes. No two open tasks share one
+# (service.create_task redraws), and the task's window bounds how long a code is worth anything.
+WORDS: Final[tuple[str, ...]] = (
+    "amber", "anchor", "basil", "birch", "canyon", "cobalt", "copper", "coral",
+    "crimson", "falcon", "harbor", "ivory", "jade", "juniper", "lantern", "maple",
+    "meadow", "olive", "onyx", "orchid", "pearl", "pepper", "raven", "ruby",
+    "saffron", "scarlet", "silver", "summit", "thistle", "topaz", "violet", "walnut",
+)  # fmt: skip
+NUMBERS: Final[tuple[str, ...]] = ("two", "three", "four", "five", "six", "seven", "eight", "nine")
+_DIGITS: Final = {str(i): w for i, w in enumerate(("zero", "one", *NUMBERS))}
+
+Match = Literal["heard", "wrong_code", "several_codes", "not_heard"]
 
 
-def new_code() -> str:
-    """A fresh code such as "amber four", from the platform CSPRNG."""
-    return f"{secrets.choice(WORDS)} {secrets.choice(NUMBERS)}"
+def new_code(taken: Collection[str] = ()) -> str | None:
+    """A fresh code such as "amber four", from the platform CSPRNG, unlike every code in `taken`; None if all are."""
+    free = [f"{w} {n}" for w in WORDS for n in NUMBERS if f"{w} {n}" not in taken]
+    return secrets.choice(free) if free else None
 
 
 def normalise(text: str) -> list[str]:
-    """Lowercase words with accents and punctuation removed and digits spelled out."""
+    """Lowercase words, accents and punctuation removed; a lone digit spelled out ("4" -> "four", "44" stays "44")."""
     folded = unicodedata.normalize("NFKD", text)
     folded = "".join(c for c in folded if not unicodedata.combining(c)).lower()
-    tokens: list[str] = re.findall(r"[a-z]+|\d", folded)
-    return [_DIGITS[t] if t in _DIGITS else t for t in tokens]
+    tokens: list[str] = re.findall(r"[a-z]+|\d+", folded)
+    return [_DIGITS.get(t, t) for t in tokens]
+
+
+def pairs(transcript: str) -> list[str]:
+    """Every code-shaped pair in a transcript, in order: a code word directly followed by a number word."""
+    got = normalise(transcript)
+    return [f"{a} {b}" for a, b in zip(got, got[1:], strict=False) if a in WORDS and b in NUMBERS]
 
 
 def is_valid(code: str) -> bool:
-    words = normalise(code)
-    return len(words) == 2 and words[0] in WORDS and words[1] in NUMBERS
+    return pairs(code) == [" ".join(normalise(code))]
+
+
+def match(code: str, transcript: str) -> tuple[Match, str | None]:
+    """How the transcript relates to the task's code, and the other code heard when it is a different one."""
+    want = " ".join(normalise(code))
+    found = set(pairs(transcript))
+    if found == {want}:
+        return "heard", None
+    if len(found) > 1:
+        return "several_codes", None
+    if len(found) == 1:
+        return "wrong_code", found.pop()
+    return "not_heard", None
 
 
 def heard(code: str, transcript: str) -> bool:
-    """True when the code's two words appear next to each other, in order, in the transcript."""
-    want = normalise(code)
-    got = normalise(transcript)
-    return any(got[i : i + len(want)] == want for i in range(len(got) - len(want) + 1))
+    return match(code, transcript)[0] == "heard"

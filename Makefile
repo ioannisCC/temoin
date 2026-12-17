@@ -17,10 +17,10 @@ test:
 	uv run pytest -q
 
 dev:  ## live checker (needs OPENAI_API_KEY in .env), reloads on change
-	uv run --env-file .env uvicorn --factory temoin.main:app --port 8080 --reload
+	uv run --env-file .env uvicorn --factory temoin.main:app --port 8080 --reload --no-access-log
 
 dev-fixture:  ## no model: every check is labelled fixture
-	TEMOIN_FIXTURE=1 uv run uvicorn --factory temoin.main:app --port 8080 --reload
+	TEMOIN_FIXTURE=1 uv run uvicorn --factory temoin.main:app --port 8080 --reload --no-access-log
 
 smoke:  ## reads and one test task against a running server: make smoke URL=https://<host>
 	uv run python -m temoin.smoke $(or $(URL),http://localhost:8080)

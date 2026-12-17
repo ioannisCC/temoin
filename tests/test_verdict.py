@@ -79,4 +79,4 @@ def test_codes_match_spoken_forms_and_refuse_near_misses() -> None:
     assert codes.heard("amber four", "amber 4")
     assert not codes.heard("amber four", "four amber")
     assert not codes.heard("amber four", "amber five")
-    assert codes.is_valid(codes.new_code())
+    assert codes.is_valid(codes.new_code() or "")

@@ -31,7 +31,7 @@ from temoin import cards
 from temoin.config import VERSION
 from temoin.contracts import CreateTaskArgs, GetVerdictArgs, TaskCreated, VerdictView
 from temoin.log import emit
-from temoin.service import Temoin
+from temoin.service import Busy, Temoin
 
 INSTRUCTIONS: Final = (
     "Témoin checks that a real-world task actually happened before you pay for it. Call create_task with the task in "
@@ -126,7 +126,10 @@ def build_server(app: Temoin) -> Server[Any]:
                     "description must be 3 to 200 characters; window_minutes 5 to 1440.",
                     "Fix the arguments and call again.",
                 )
-            t = await app.create_task(a)
+            try:
+                t = await app.create_task(a)
+            except Busy:
+                return refusal("busy", "Every spoken code is in use by an open task.", "Try again in a few minutes.")
             emit("tool.called", {"tool": "create_task", "task_id": t.task_id})
             return result(created_text(t), {"ok": True, **t.model_dump(), "mode": app.mode})
         if params.name == "get_verdict":

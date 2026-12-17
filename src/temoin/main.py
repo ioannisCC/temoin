@@ -6,6 +6,7 @@ machine (the transport-security shape is FindLand's connector's, credited in DEP
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Final
@@ -68,8 +69,19 @@ def app(settings: Settings | None = None, checker: Checker | None = None) -> Sta
     async def lifespan(_: Starlette) -> AsyncIterator[None]:
         emit("config.resolved", cfg.public_view())
         await temoin.resume()
+
+        async def sweeper() -> None:
+            while True:
+                await asyncio.sleep(60)
+                try:
+                    await temoin.sweep()
+                except Exception as e:  # noqa: BLE001  a failed sweep is logged and retried next minute
+                    emit("sweep.failed", {"error": type(e).__name__})
+
+        sweeping = asyncio.create_task(sweeper())
         async with server.session_manager.run():
             yield
+        sweeping.cancel()
         await temoin.drain()
         store.close()
 

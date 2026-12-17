@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Any, Final
 
-PROMPT_VERSION: Final = "p3"
+PROMPT_VERSION: Final = "p4"
 
 INSTRUCTIONS: Final = """\
 You are Témoin's clip checker. A worker filmed a short phone clip to prove that a physical task happened. You report \
@@ -23,8 +23,9 @@ frames per second, to pin the exact second and to check that the sound comes fro
 4. If you are unsure of the spoken code's words, read the audio around it again.
 
 What to report:
-- spoken_code: the two-word code the person says aloud, a colour or stone word then a number word (for example \
-"amber four"), written exactly as you hear it. Empty if no such code is spoken. Never guess or complete a code.
+- spoken_code: the two-word code the person says aloud, a word then a number word (for example "amber four"), \
+written exactly as you hear it. If more than one such code is spoken, write every one you hear, in order. Empty if no \
+code is spoken. Never guess or complete a code.
 - code_at_s: the second the code is spoken, or null.
 - action_seen: true only if the frames show a person doing the task's action, with the object visibly moving into its \
 end state during the clip.
@@ -37,6 +38,8 @@ action. A similar sound with no matching motion does not count.
 - end_state_at_start: true if the task's end state is already in place at the start of the clip, before any action \
 (for example the parcel is already in the bin, the lid already shut).
 - one_take: false if there is any cut, jump in time, frozen stretch or splice between the code and the action.
+- screen_or_playback: true if what you see is a screen, monitor, phone or print showing the action, being filmed, \
+rather than the action happening in front of the camera.
 - confidence: "low" if the view is blocked at the key moment, the sound is ambiguous, or you could not read the key \
 moment closely; "high" only when every field above is clear.
 - observed: one plain sentence saying what happens in the clip, with seconds.
@@ -62,6 +65,7 @@ def schema() -> dict[str, Any]:
         "sound_at_s": num_or_null,
         "end_state_at_start": {"type": "boolean"},
         "one_take": {"type": "boolean"},
+        "screen_or_playback": {"type": "boolean"},
         "confidence": {"type": "string", "enum": ["high", "medium", "low"]},
         "observed": {"type": "string"},
     }

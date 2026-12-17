@@ -20,7 +20,7 @@ from temoin import media
 from temoin.config import VERSION
 from temoin.contracts import VerdictView
 from temoin.log import emit
-from temoin.service import UPLOAD_TEXT, Temoin
+from temoin.service import UPLOAD_TEXT, Temoin, UploadRefusal
 
 WEB: Final = Path(__file__).resolve().parents[2] / "web"
 ASSET_V: Final = "4"  # bump on every visible change: new bytes, new URL
@@ -35,7 +35,10 @@ def e(s: object) -> str:
     return html.escape(str(s), quote=True)
 
 
-def shell(title: str, body: str, *, script: str | None = None, page: str = "") -> HTMLResponse:
+REFUSAL_STATUS: Final[dict[str, int]] = {"not_found": 404, "expired": 410, "has_clip": 409, "too_large": 413, "busy": 429}
+
+
+def shell(title: str, body: str, *, script: str | None = None, page: str = "", status: int = 200) -> HTMLResponse:
     js = f'<script src="/assets/{script}?v={ASSET_V}" defer></script>' if script else ""
     doc = f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -46,7 +49,9 @@ def shell(title: str, body: str, *, script: str | None = None, page: str = "") -
 <link rel="stylesheet" href="/assets/temoin.css?v={ASSET_V}">{js}
 </head><body class="{e(page)}">{body}</body></html>"""
     return HTMLResponse(
-        doc, headers={"content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer"}
+        doc,
+        status_code=status,
+        headers={"content-security-policy": CSP, "x-content-type-options": "nosniff", "referrer-policy": "no-referrer"},
     )
 
 
@@ -191,22 +196,34 @@ def routes(app: Temoin) -> list[BaseRoute]:
         task_id = request.path_params["task_id"]
         token = request.query_params.get("k", "")
         limit = cfg.max_clip_mb * 1024 * 1024
-        declared = request.headers.get("content-length")
-        if declared and declared.isdigit() and int(declared) > limit + 64 * 1024:
-            return JSONResponse({"ok": False, "refusal": "too_large", "text": UPLOAD_TEXT["too_large"]}, status_code=413)
+        ctype = request.headers.get("content-type", "")
+        form_post = ctype.startswith("multipart/form-data")
+
+        def refuse(code: UploadRefusal) -> Response:
+            status = REFUSAL_STATUS.get(code, 422)
+            if form_post:
+                body = f'<main class="capture"><p class="word">{e(UPLOAD_TEXT[code])}</p></main>'
+                return shell("Témoin", body, page="capture", status=status)
+            return JSONResponse({"ok": False, "refusal": code, "text": UPLOAD_TEXT[code]}, status_code=status)
+
+        early = await app.may_upload(task_id, token)  # the link, the task's state and today's cap, before any byte
+        if early:
+            return refuse(early)
+        declared = request.headers.get("content-length", "")
+        if declared.isdigit() and int(declared) > limit + 64 * 1024:
+            return refuse("too_large")
+        if form_post and not declared.isdigit():  # a form post must state its size: the parser spools it all first
+            return refuse("too_large")
         incoming = cfg.data_dir / "incoming"
         incoming.mkdir(parents=True, exist_ok=True)
         tmp = incoming / f"{task_id}-{secrets.token_hex(6)}"
         size = 0
-        ctype = request.headers.get("content-type", "")
         try:
-            if ctype.startswith("multipart/form-data"):  # the no-script form post
-                form = await request.form(max_files=1, max_fields=2, max_part_size=limit)
+            if form_post:  # the no-script form post
+                form = await request.form(max_files=1, max_fields=2, max_part_size=1024)
                 part = form.get("clip")
                 if part is None or isinstance(part, str):
-                    return JSONResponse(
-                        {"ok": False, "refusal": "unreadable", "text": UPLOAD_TEXT["unreadable"]}, status_code=400
-                    )
+                    return refuse("unreadable")
                 with tmp.open("wb") as f:
                     while chunk := await part.read(1 << 20):
                         size += len(chunk)
@@ -216,22 +233,15 @@ def routes(app: Temoin) -> list[BaseRoute]:
                     async for chunk in request.stream():
                         size += len(chunk)
                         if size > limit:
-                            return JSONResponse(
-                                {"ok": False, "refusal": "too_large", "text": UPLOAD_TEXT["too_large"]}, status_code=413
-                            )
+                            return refuse("too_large")
                         f.write(chunk)
             emit("clip.upload", {"task_id": task_id, "bytes": size, "content_type": ctype[:40]})
             refused = await app.receive_clip(task_id, token, tmp)
         finally:
             tmp.unlink(missing_ok=True)
         if refused:
-            status = {"not_found": 404, "expired": 410, "has_clip": 409, "too_large": 413}.get(refused, 422)
-            if ctype.startswith("multipart/form-data"):
-                return shell(
-                    "Témoin", f'<main class="capture"><p class="word">{e(UPLOAD_TEXT[refused])}</p></main>', page="capture"
-                )
-            return JSONResponse({"ok": False, "refusal": refused, "text": UPLOAD_TEXT[refused]}, status_code=status)
-        if ctype.startswith("multipart/form-data"):
+            return refuse(refused)
+        if form_post:
             return Response(status_code=303, headers={"location": f"/t/{task_id}"})
         return JSONResponse({"ok": True, "page_url": f"{cfg.public_url}/t/{task_id}"})
 

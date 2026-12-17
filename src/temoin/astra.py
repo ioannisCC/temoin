@@ -82,20 +82,20 @@ class Astra:
                 }
             ]
         )
-        for step in range(MAX_STEPS):
-            usage["steps"] = step + 1
+        while True:  # stops: a report, MAX_STEPS model turns, the token budget, the read limit (in _serve)
+            usage["steps"] += 1
             u = _get(resp, "usage")
             usage["input_tokens"] += int(_get(u, "input_tokens") or 0)
             usage["output_tokens"] += int(_get(u, "output_tokens") or 0)
             calls = [it for it in (_get(resp, "output") or []) if _get(it, "type") in ("video_read_call", "video_metadata_call")]
             if not calls:
                 break
+            if usage["steps"] >= MAX_STEPS:
+                return CheckResult(None, reads, usage, error="step limit reached before a report")
             if usage["input_tokens"] > self.max_input_tokens:
                 return CheckResult(None, reads, usage, error="token budget reached before a report")
             outputs = [await self._serve(c, clip, meta, reads) for c in calls]
             resp = await self._create(previous_response_id=_get(resp, "id"), input=outputs)
-        else:
-            return CheckResult(None, reads, usage, error="step limit reached before a report")
 
         if _get(resp, "status") not in (None, "completed"):
             return CheckResult(None, reads, usage, error=f"response {_get(resp, 'status')}")  # e.g. hit the token limit
@@ -120,7 +120,7 @@ class Astra:
                     "duration_seconds": meta.duration_s,
                     "width": meta.width,
                     "height": meta.height,
-                    "source_fps": meta.source_fps or None,
+                    "source_fps": meta.source_fps or 30.0,  # required in client mode; 30 when the file states none
                     "has_audio": meta.has_audio,
                 },
             }
@@ -132,43 +132,59 @@ class Astra:
         if end <= start:
             return {**base, "output": f"Empty interval. The clip runs from 0 to {meta.duration_s:.3f} seconds."}
         modalities = list(_get(call, "modalities") or ["frames", "audio"])
-        opts = _get(call, "frames")
-        out: dict[str, Any] = {}
-        fps_used: float | None = None
-        if "frames" in modalities:
-            fps_used = min(MAX_FPS, float(_get(opts, "fps") or 1.0))
-            fps_used = min(fps_used, MAX_FRAMES_PER_READ / (end - start))
-            size, crop = _get(opts, "size"), _get(opts, "crop")
-            if size:
-                mw, mh = int(_get(size, "width")), int(_get(size, "height"))
-            elif meta.width >= meta.height:
-                mw, mh = DEFAULT_LONG_SIDE, 0
-            else:
-                mw, mh = 0, DEFAULT_LONG_SIDE
-            box = (
-                (int(_get(crop, "x")), int(_get(crop, "y")), int(_get(crop, "width")), int(_get(crop, "height")))
-                if crop
-                else None
-            )
-            got = await media.frames(clip, start, end, fps_used, max_width=mw or None, max_height=mh or None, crop=box)
-            if got:
-                out["frames"] = [{"timestamp_seconds": t, "image_url": _data_url("image/jpeg", jpg)} for t, jpg in got]
-        heard = False
-        if "audio" in modalities and meta.has_audio and end - start >= 0.0125:
-            out["audio"] = {"start_seconds": start, "audio_url": _data_url("audio/wav", await media.audio(clip, start, end))}
-            heard = True
+        try:
+            out, fps_used = await self._media(call, clip, meta, start, end, modalities)
+        except media.MediaError:
+            out, fps_used = {}, None
+        if "frames" in modalities and "frames" not in out:  # the API needs a frame whenever frames were asked for
+            reads.append(Read(start_s=round(start, 3), end_s=round(end, 3), fps=None, frames=False, audio=False))
+            return {
+                **base,
+                "output": f"No frame could be decoded between {start:.3f} and {end:.3f} seconds of a {meta.duration_s:.3f} s clip.",
+            }
         reads.append(
-            Read(
-                start_s=round(start, 3),
-                end_s=round(end, 3),
-                fps=fps_used if "frames" in out else None,
-                frames="frames" in out,
-                audio=heard,
-            )
+            Read(start_s=round(start, 3), end_s=round(end, 3), fps=fps_used, frames="frames" in out, audio="audio" in out)
         )
         if not out:
             return {**base, "output": "Nothing could be read in this interval."}
         return {**base, "output": out}
+
+    async def _media(
+        self, call: Any, clip: Path, meta: media.Meta, start: float, end: float, modalities: list[str]
+    ) -> tuple[dict[str, Any], float | None]:
+        out: dict[str, Any] = {}
+        fps_used: float | None = None
+        if "frames" in modalities:
+            opts = _get(call, "frames")
+            fps_used = min(MAX_FPS, float(_get(opts, "fps") or 1.0), MAX_FRAMES_PER_READ / (end - start))
+            box = _crop(_get(opts, "crop"), meta)
+            src_w, src_h = (box[2], box[3]) if box else (meta.width, meta.height)
+            size = _get(opts, "size")
+            if size:  # never larger than the source (or its crop): a bigger frame shows nothing new and costs more
+                mw, mh = min(int(_get(size, "width") or src_w), src_w), min(int(_get(size, "height") or src_h), src_h)
+            elif src_w >= src_h:
+                mw, mh = min(DEFAULT_LONG_SIDE, src_w), 0
+            else:
+                mw, mh = 0, min(DEFAULT_LONG_SIDE, src_h)
+            got = await media.frames(clip, start, end, fps_used, max_width=mw or None, max_height=mh or None, crop=box)
+            if got:
+                out["frames"] = [{"timestamp_seconds": t, "image_url": _data_url("image/jpeg", jpg)} for t, jpg in got]
+        if "audio" in modalities and meta.has_audio and end - start >= 0.0125:
+            wav = await media.audio(clip, start, end)
+            if wav is not None:
+                out["audio"] = {"start_seconds": start, "audio_url": _data_url("audio/wav", wav)}
+        return out, fps_used if "frames" in out else None
+
+
+def _crop(crop: Any, meta: media.Meta) -> tuple[int, int, int, int] | None:
+    """A requested crop clamped inside the frame, or None when it is absent or empty."""
+    if not crop:
+        return None
+    x = max(0, min(int(_get(crop, "x") or 0), meta.width - 1))
+    y = max(0, min(int(_get(crop, "y") or 0), meta.height - 1))
+    w = max(0, min(int(_get(crop, "width") or 0), meta.width - x))
+    h = max(0, min(int(_get(crop, "height") or 0), meta.height - y))
+    return (x, y, w, h) if w >= 16 and h >= 16 else None
 
 
 def _text_of(resp: Any) -> str:

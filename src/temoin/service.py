@@ -14,14 +14,14 @@ import shutil
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
-from typing import Any, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 
 from temoin import codes, media
 from temoin.config import Settings
 from temoin.contracts import CreateTaskArgs, Mode, Read, ReasonCode, TaskCreated, VerdictView
 from temoin.log import emit
 from temoin.store import Store, TaskRow, iso, now_utc, parse_iso
-from temoin.verdict import Decision, Observation, decide
+from temoin.verdict import Decision, Observation, decide, refuse
 
 
 @dataclass(frozen=True)
@@ -40,7 +40,7 @@ class Checker(Protocol):
     async def check(self, clip: Path, meta: media.Meta, description: str) -> CheckResult: ...
 
 
-UploadRefusal = Literal["not_found", "expired", "has_clip", "too_large", "unreadable", "too_long"]
+UploadRefusal = Literal["not_found", "expired", "has_clip", "too_large", "unreadable", "too_long", "busy"]
 UPLOAD_TEXT: dict[UploadRefusal, str] = {
     "not_found": "No such task, or the link is not this task's.",
     "expired": "This task's window has closed. Ask for a new link.",
@@ -48,11 +48,24 @@ UPLOAD_TEXT: dict[UploadRefusal, str] = {
     "too_large": "The clip is too large.",
     "unreadable": "The file could not be read as a video.",
     "too_long": "The clip is too long. Film just the code and the action.",
+    "busy": "Témoin has reached today's limit of checks. Please try again tomorrow.",
 }
+ENCODES_AT_ONCE: Final = 2  # ffmpeg is CPU-bound; more at once only slows each down
+CHECKS_AT_ONCE: Final = 4  # live checks in flight; the rest wait their turn inside their own deadline
+
+
+class Busy(Exception):
+    """Every code is taken by an open task (256 open at once): refuse the new task rather than reuse a code."""
 
 
 def _expired(row: TaskRow) -> bool:
     return row.status == "awaiting_clip" and now_utc() >= parse_iso(row.expires_at)
+
+
+def _error_name(e: BaseException) -> str:
+    """An error's type and HTTP status only: provider messages can quote part of a key, so they never reach a log."""
+    status = getattr(e, "status_code", None)
+    return f"{type(e).__name__}{f' {status}' if status else ''}"
 
 
 class Temoin:
@@ -63,6 +76,9 @@ class Temoin:
         self.clips = cfg.data_dir / "clips"
         self.clips.mkdir(parents=True, exist_ok=True)
         self._running: set[asyncio.Task[Any]] = set()
+        self._receiving: set[str] = set()  # one process (decision 2026-12-17): an upload claims its task here first
+        self._encode = asyncio.Semaphore(ENCODES_AT_ONCE)
+        self._check = asyncio.Semaphore(CHECKS_AT_ONCE)
 
     @property
     def mode(self) -> Mode:
@@ -73,7 +89,12 @@ class Temoin:
     async def create_task(self, args: CreateTaskArgs) -> TaskCreated:
         task_id = "t_" + secrets.token_urlsafe(9)
         token = secrets.token_urlsafe(12)
-        code = codes.new_code()
+        # Never a code an open task holds; and no code handed out in the last day while any other is left, so a
+        # re-filmed old take does not carry a code a new task drew again.
+        open_codes = await self.store.open_codes()
+        code = codes.new_code(open_codes | await self.store.recent_codes()) or codes.new_code(open_codes)
+        if code is None:
+            raise Busy
         expires = now_utc() + timedelta(minutes=args.window_minutes)
         await self.store.create(
             id=task_id,
@@ -99,40 +120,65 @@ class Temoin:
             return None
         return row
 
+    async def may_upload(self, task_id: str, token: str) -> UploadRefusal | None:
+        """The checks that need no bytes: run before an upload is read at all."""
+        row = await self.token_ok(task_id, token)
+        if row is None:
+            return "not_found"
+        if row.status != "awaiting_clip" or row.clip_path or task_id in self._receiving:
+            return "has_clip"
+        if _expired(row):
+            return "expired"
+        if await self.store.clips_today() >= self.cfg.daily_checks:
+            return "busy"
+        return None
+
     # -- the clip ----------------------------------------------------------------------------------------------------
 
     async def receive_clip(self, task_id: str, token: str, upload: Path) -> UploadRefusal | None:
         """Normalise and attach the task's one clip, then start the check. None means accepted."""
-        row = await self.token_ok(task_id, token)
-        if row is None:
-            return "not_found"
-        if row.status != "awaiting_clip" or row.clip_path:
-            return "has_clip"
-        if _expired(row):
-            return "expired"
+        refused = await self.may_upload(task_id, token)
+        if refused:
+            return refused
         if upload.stat().st_size > self.cfg.max_clip_mb * 1024 * 1024:
             return "too_large"
+        if task_id in self._receiving:  # checked and claimed with no await between: one upload per task at a time
+            return "has_clip"
+        self._receiving.add(task_id)  # claimed: a second upload for this task is refused until this one ends
+        try:
+            return await self._receive(task_id, upload)
+        finally:
+            self._receiving.discard(task_id)
+
+    async def _receive(self, task_id: str, upload: Path) -> UploadRefusal | None:
         received = iso(now_utc())
         sha = await asyncio.to_thread(_sha256, upload)
-        dst = self.clips / f"{task_id}.mp4"
+        dst = self.clips / f"{task_id}-{secrets.token_hex(4)}.mp4"  # each upload its own file: nothing is overwritten
         try:
-            raw = await media.probe(upload)
-            if raw.duration_s > self.cfg.max_clip_s + 0.5:
-                return "too_long"
-            meta = await media.normalise(upload, dst)
+            async with self._encode:
+                raw = await media.probe(upload)
+                if raw.duration_s > self.cfg.max_clip_s + 0.5:
+                    return "too_long"
+                meta = await media.normalise(upload, dst, max_s=self.cfg.max_clip_s + 0.5)
+                if meta.duration_s > self.cfg.max_clip_s + 1.0:
+                    dst.unlink(missing_ok=True)
+                    return "too_long"
+                try:
+                    measured: dict[str, Any] = await media.traces(dst, meta.duration_s, meta.has_audio)
+                except media.MediaError:  # the traces only draw the evidence page; the check does not need them
+                    measured = {}
         except media.MediaError as e:
-            emit("clip.unreadable", {"task_id": task_id, "error": str(e)[:200]})
+            dst.unlink(missing_ok=True)
+            emit("clip.unreadable", {"task_id": task_id, "error": str(e)[:120]})
             return "unreadable"
-        try:
-            measured = await media.traces(dst, meta.duration_s, meta.has_audio)
-            await asyncio.to_thread(self.traces_path(task_id).write_text, json.dumps(measured))
-        except media.MediaError as e:  # the traces only draw the page; the check does not need them
-            emit("clip.traces_failed", {"task_id": task_id, "error": str(e)[:200]})
+        reused = await self.store.clip_with_sha(sha)
         attached = await self.store.attach_clip(
             task_id, clip_path=str(dst), sha256=sha, duration_s=meta.duration_s, received_at=received
         )
         if not attached:
+            dst.unlink(missing_ok=True)
             return "has_clip"
+        await asyncio.to_thread(self.traces_path(task_id).write_text, json.dumps(measured))
         await self.store.event(
             "clip.received", task_id, {"bytes": upload.stat().st_size, "duration_s": meta.duration_s, "has_audio": meta.has_audio}
         )
@@ -140,11 +186,14 @@ class Temoin:
             "clip.received",
             {"task_id": task_id, "duration_s": meta.duration_s, "has_audio": meta.has_audio, "w": meta.width, "h": meta.height},
         )
+        if reused and reused != task_id:  # the same bytes another task already sent: no model needed to say no
+            await self._finish(task_id, refuse("reused_clip"), CheckResult(None, [], {"steps": 0}), 0.0)
+            return None
         self.start_check(task_id)
         return None
 
     def start_check(self, task_id: str) -> None:
-        job = asyncio.create_task(self.run_check(task_id))
+        job = asyncio.create_task(self.run_check(task_id), name=f"check:{task_id}")
         self._running.add(job)
         job.add_done_callback(self._running.discard)
 
@@ -154,26 +203,30 @@ class Temoin:
         if row is None or row.status != "checking" or not row.clip_path:
             return None
         clip = Path(row.clip_path)
-        started = asyncio.get_running_loop().time()
-        result: CheckResult
+        loop = asyncio.get_running_loop()
+        started = loop.time()
+        meta = media.Meta(row.duration_s or 0, 0, 0, 0, True)
+        result = CheckResult(None, [], error="check did not run")
         try:
             meta = await media.probe(clip)
             if self.checker is None:
                 result = CheckResult(None, [], error="checker unavailable: no API key")
             else:
-                result = await asyncio.wait_for(
-                    self.checker.check(clip, meta, row.description), timeout=self.cfg.verify_timeout_s
-                )
+                async with self._check:
+                    result = await asyncio.wait_for(
+                        self.checker.check(clip, meta, row.description), timeout=self.cfg.verify_timeout_s
+                    )
         except TimeoutError:
-            meta = media.Meta(row.duration_s or 0, 0, 0, 0, True)
             result = CheckResult(None, [], error="timed out")
         except Exception as e:  # noqa: BLE001  the boundary: any failure becomes a refusal value, never a confirm
-            meta = media.Meta(row.duration_s or 0, 0, 0, 0, True)
-            result = CheckResult(None, [], error=f"{type(e).__name__}: {str(e)[:200]}")
+            result = CheckResult(None, [], error=_error_name(e))
         decision = decide(
             result.observation, code=row.code, reads=result.reads, duration_s=meta.duration_s, has_audio=meta.has_audio
         )
-        seconds = round(asyncio.get_running_loop().time() - started, 1)
+        await self._finish(task_id, decision, result, round(loop.time() - started, 1))
+        return decision
+
+    async def _finish(self, task_id: str, decision: Decision, result: CheckResult, seconds: float) -> None:
         usage = {**result.usage, "seconds": seconds, **({"error": result.error} if result.error else {})}
         await self.store.finish(
             task_id,
@@ -197,13 +250,21 @@ class Temoin:
                 **usage,
             },
         )
-        return decision
 
     async def resume(self) -> None:
         """After a restart, re-run the checks the old process was in the middle of."""
         for task_id in await self.store.stuck():
             emit("check.resumed", {"task_id": task_id})
             self.start_check(task_id)
+
+    async def sweep(self) -> None:
+        """A check that outlived its deadline with nothing running for it ends as check_failed, never stays checking."""
+        late = await self.store.stuck(older_than_s=self.cfg.verify_timeout_s + 120)
+        running = {t.get_name() for t in self._running}
+        for task_id in late:
+            if f"check:{task_id}" not in running:
+                emit("check.swept", {"task_id": task_id})
+                await self._finish(task_id, refuse("check_failed"), CheckResult(None, [], error="swept"), 0.0)
 
     async def drain(self) -> None:
         if self._running:

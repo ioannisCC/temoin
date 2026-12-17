@@ -1,0 +1,182 @@
+"""The holes the adversarial review found (2026-12-17), each pinned by a test so it stays closed.
+
+Shared codes and reused clips, a race between two uploads, several codes recited, NaN or out-of-clip seconds, a
+screen being filmed, the daily cap, and the client-mode read loop against a fake Responses API.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import base64
+import io
+import json
+import math
+import wave
+from pathlib import Path
+from typing import Any
+from urllib.parse import parse_qs, urlsplit
+
+import pytest
+from pydantic import ValidationError
+
+from temoin import codes, media
+from temoin.astra import Astra
+from temoin.fixtures import whole_clip_reads
+from temoin.verdict import Observation, decide
+from test_roundtrip import call, heard, started
+
+CODE = "amber four"
+
+
+def obs(**over: Any) -> Observation:
+    base: dict[str, Any] = heard(CODE).model_dump()
+    base.update(action_at_s=4.6, sound_at_s=4.7, code_at_s=1.1)
+    base.update(over)
+    return Observation(**base)
+
+
+def reason(o: Observation) -> str | None:
+    return decide(o, code=CODE, reads=whole_clip_reads(8.0, 4.6), duration_s=8.0, has_audio=True).reason_code
+
+
+# -- codes -------------------------------------------------------------------------------------------------------------
+
+
+def test_a_transcript_must_hold_exactly_the_tasks_code() -> None:
+    assert codes.match(CODE, "violet two, ruby six, amber four, onyx nine")[0] == "several_codes"
+    assert codes.match(CODE, "amber 44")[0] == "not_heard"
+    assert codes.match(CODE, "Amber four. Amber four.") == ("heard", None)
+    assert codes.match(CODE, "ruby six") == ("wrong_code", "ruby six")
+    assert reason(obs(spoken_code="violet two amber four")) == "several_codes"
+
+
+def test_new_codes_avoid_every_open_one() -> None:
+    every = {f"{w} {n}" for w in codes.WORDS for n in codes.NUMBERS}
+    assert len(every) == 256
+    last = sorted(every)[0]
+    assert codes.new_code(every - {last}) == last
+    assert codes.new_code(every) is None
+
+
+# -- the report ----------------------------------------------------------------------------------------------------------
+
+
+def test_nan_and_out_of_clip_seconds_never_confirm() -> None:
+    with pytest.raises(ValidationError):
+        obs(sound_at_s=math.nan)
+    with pytest.raises(ValidationError):
+        Observation.model_validate(json.loads(json.dumps({**obs().model_dump(), "sound_at_s": math.nan})))
+    assert reason(obs(sound_at_s=99.0, action_at_s=99.0)) == "unsure"
+    assert reason(obs(code_at_s=-1.0)) == "unsure"
+
+
+def test_a_screen_being_filmed_is_refused() -> None:
+    assert reason(obs(screen_or_playback=True)) == "screen_replay"
+
+
+# -- the door ------------------------------------------------------------------------------------------------------------
+
+
+async def test_the_same_bytes_for_a_second_task_are_refused_without_a_check(tmp_path: Path, clip: Path) -> None:
+    async with started(tmp_path) as (c, checker, temoin):
+        first = await call(c, "create_task", {"description": "Drop the parcel in the bin"})
+        second = await call(c, "create_task", {"description": "Drop the parcel in the bin"})
+        assert first["code"] != second["code"]
+        assert codes.is_valid(first["code"]) and first["code"] in await temoin.store.recent_codes()
+        for t in (first, second):
+            k = parse_qs(urlsplit(t["capture_url"]).query)["k"][0]
+            checker.observation = heard(t["code"])  # even a checker that hears the right code is never asked
+            assert (await c.post(f"/c/{t['task_id']}/clip", params={"k": k}, content=clip.read_bytes())).status_code == 200
+            await temoin.drain()
+        assert checker.calls == 1
+        v = await call(c, "get_verdict", {"task_id": second["task_id"]})
+        assert (v["verdict"], v["reason_code"]) == ("unverified", "reused_clip")
+
+
+async def test_two_uploads_at_once_keep_one_clip_and_its_own_file(tmp_path: Path, clip: Path, silent_clip: Path) -> None:
+    async with started(tmp_path) as (c, checker, temoin):
+        t = await call(c, "create_task", {"description": "Press the button"})
+        k = parse_qs(urlsplit(t["capture_url"]).query)["k"][0]
+        checker.observation = heard(t["code"])
+        a, b = await asyncio.gather(
+            c.post(f"/c/{t['task_id']}/clip", params={"k": k}, content=clip.read_bytes()),
+            c.post(f"/c/{t['task_id']}/clip", params={"k": k}, content=silent_clip.read_bytes()),
+        )
+        assert sorted([a.status_code, b.status_code]) == [200, 409]
+        await temoin.drain()
+        row = await temoin.store.get(t["task_id"])
+        assert row is not None and row.clip_path is not None
+        kept = await media.probe(Path(row.clip_path))
+        assert kept.duration_s == pytest.approx(row.duration_s or 0, abs=0.05)
+        assert len(list((tmp_path / "clips").glob(f"{t['task_id']}-*.mp4"))) == 1  # the loser's file is gone
+
+
+async def test_the_daily_cap_refuses_before_reading_the_clip(tmp_path: Path, clip: Path, silent_clip: Path) -> None:
+    async with started(tmp_path, daily_checks=1) as (c, checker, temoin):
+        sent = []
+        for src in (clip, silent_clip):
+            t = await call(c, "create_task", {"description": "Close the box lid"})
+            k = parse_qs(urlsplit(t["capture_url"]).query)["k"][0]
+            checker.observation = heard(t["code"])
+            sent.append(await c.post(f"/c/{t['task_id']}/clip", params={"k": k}, content=src.read_bytes()))
+            await temoin.drain()
+        assert [r.status_code for r in sent] == [200, 429]
+        assert sent[1].json()["refusal"] == "busy"
+
+
+# -- the read loop ---------------------------------------------------------------------------------------------------------
+
+
+class FakeResponses:
+    """Plays the Responses API: a metadata call, a whole-clip read, a read past the end, then the report."""
+
+    def __init__(self, report: dict[str, Any], *, rounds: int = 3) -> None:
+        self.report = report
+        self.rounds = rounds
+        self.sent: list[dict[str, Any]] = []
+
+    async def create(self, **params: Any) -> dict[str, Any]:
+        self.sent.append(params)
+        n = len(self.sent)
+        usage = {"input_tokens": 1000, "output_tokens": 50}
+        if n == 1:
+            return {"id": "r1", "usage": usage, "output": [{"type": "video_metadata_call", "call_id": "m"}]}
+        if n == 2:
+            whole = {"type": "video_read_call", "call_id": "w", "start_seconds": 0, "end_seconds": 99, "frames": {"fps": 2}}
+            return {"id": "r2", "usage": usage, "output": [whole]}
+        if n <= self.rounds:
+            past = {"type": "video_read_call", "call_id": "p", "start_seconds": 3.98, "end_seconds": 4.0, "frames": {"fps": 8}}
+            return {"id": f"r{n}", "usage": usage, "output": [past]}
+        return {"id": "rz", "status": "completed", "usage": usage, "output_text": json.dumps(self.report)}
+
+
+def astra_with(fake: FakeResponses) -> Astra:
+    a = Astra("sk-test", "gpt-6.3-astra", reasoning="low", max_reads=10, max_input_tokens=100_000)
+    a.client = type("C", (), {"beta": type("B", (), {"responses": fake})()})()
+    return a
+
+
+async def test_the_read_loop_serves_reads_by_the_rules_and_parses_the_report(clip: Path) -> None:
+    meta = await media.probe(clip)
+    report = {**heard(CODE).model_dump(), "code_at_s": 0.5, "action_at_s": 1.0, "sound_at_s": 1.0}
+    fake = FakeResponses(report)
+    result = await astra_with(fake).check(clip, meta, "Drop the parcel in the bin")
+    assert result.error is None and result.observation is not None
+    meta_out = fake.sent[1]["input"][0]
+    assert meta_out["type"] == "video_metadata_call_output" and meta_out["output"]["duration_seconds"] == meta.duration_s
+    read_out = fake.sent[2]["input"][0]["output"]
+    times = [f["timestamp_seconds"] for f in read_out["frames"]]
+    assert times == sorted(times) and times[0] >= 0 and times[-1] < meta.duration_s
+    wav = base64.b64decode(read_out["audio"]["audio_url"].split(",", 1)[1])
+    with wave.open(io.BytesIO(wav)) as w:  # a real header, and at least 12.5 ms of sound
+        assert w.getframerate() == 16_000 and w.getnframes() >= 200
+    past_end = fake.sent[3]["input"][0]["output"]
+    assert isinstance(past_end, str) or past_end.get("frames")  # never an output with no frame when frames were asked
+    assert result.reads[0].start_s == 0 and result.reads[0].end_s == pytest.approx(meta.duration_s)
+
+
+async def test_the_step_limit_ends_without_a_report(clip: Path) -> None:
+    meta = await media.probe(clip)
+    fake = FakeResponses({}, rounds=50)
+    result = await astra_with(fake).check(clip, meta, "Drop the parcel in the bin")
+    assert result.observation is None and result.error and "step limit" in result.error

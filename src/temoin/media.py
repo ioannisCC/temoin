@@ -7,10 +7,12 @@ second in a verdict points at the same moment in the player.
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import math
 import re
 import tempfile
+import wave
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -89,12 +91,13 @@ async def probe(path: Path) -> Meta:
     )
 
 
-async def normalise(src: Path, dst: Path) -> Meta:
-    """Re-encode to H.264/AAC MP4 (rotation applied, longest side at most 1280 px) that every browser plays and seeks."""
+async def normalise(src: Path, dst: Path, max_s: float = 60.0) -> Meta:
+    """Re-encode to H.264/AAC MP4 (rotation applied, longest side at most 1280 px, at most max_s long) that every
+    browser plays and seeks."""
     scale = f"scale='if(gte(iw,ih),min({LONG_SIDE},iw),-2)':'if(gte(iw,ih),-2,min({LONG_SIDE},ih))'"
     await _run(
         [
-            FFMPEG, "-hide_banner", "-y", "-i", str(src),
+            FFMPEG, "-hide_banner", "-y", "-i", str(src), "-t", f"{max_s:.3f}",
             "-map", "0:v:0", "-map", "0:a:0?",
             "-vf", scale, "-c:v", "libx264", "-preset", "veryfast", "-crf", "22", "-pix_fmt", "yuv420p",
             "-c:a", "aac", "-b:a", "128k", "-ac", "1",
@@ -147,7 +150,7 @@ async def frames(
         out: list[tuple[float, bytes]] = []
         last = -1.0
         for i, f in enumerate(files):
-            t = round(start_s + (times[i] if i < len(times) else i / fps), 3)
+            t = max(start_s, round(start_s + (times[i] if i < len(times) else i / fps), 3))
             if t <= last or t >= end_s:
                 continue
             out.append((t, f.read_bytes()))
@@ -155,16 +158,29 @@ async def frames(
         return out
 
 
-async def audio(path: Path, start_s: float, end_s: float) -> bytes:
-    """The sound in [start_s, end_s) as 16 kHz mono WAV."""
-    out, _ = await _run(
+AUDIO_RATE = 16_000
+MIN_AUDIO_SAMPLES = 200  # 12.5 ms at 16 kHz, the shortest recording the API accepts
+
+
+async def audio(path: Path, start_s: float, end_s: float) -> bytes | None:
+    """The sound in [start_s, end_s) as a 16 kHz mono WAV built in memory (correct sizes in its header), or None when
+    the interval holds less than 12.5 ms of sound (past the end of the track, say)."""
+    pcm, _ = await _run(
         [
             FFMPEG, "-hide_banner", "-ss", f"{start_s:.3f}", "-to", f"{end_s:.3f}", "-i", str(path),
-            "-vn", "-ac", "1", "-ar", "16000", "-f", "wav", "pipe:1",
+            "-vn", "-ac", "1", "-ar", str(AUDIO_RATE), "-f", "s16le", "pipe:1",
         ],
         timeout_s=60,
     )  # fmt: skip
-    return out
+    if len(pcm) // 2 < MIN_AUDIO_SAMPLES:
+        return None
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(1)
+        w.setsampwidth(2)
+        w.setframerate(AUDIO_RATE)
+        w.writeframes(pcm)
+    return buf.getvalue()
 
 
 _YAVG = re.compile(rb"pts_time:([0-9.]+)\s*\n[^\n]*lavfi\.signalstats\.YAVG=([0-9.]+)")
