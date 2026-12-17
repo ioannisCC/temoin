@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<style>
+  :root { color-scheme: dark; --ground: #0b0a09; --ink: #efeae0; --muted: #9a9387; --line: rgba(239,234,224,.14); --line-strong: rgba(239,234,224,.3);
+    --confirmed: #86e3a8; --unverified: #ff6a4d; --display: "Bodoni Moda", "Didot", "Bodoni 72", Georgia, serif;
+    --sans: "Mona Sans", system-ui, -apple-system, sans-serif; --mono: "Martian Mono", ui-monospace, Menlo, monospace; }
+  html, body { margin: 0; background: transparent; }
+  body { font: 400 15px/1.45 var(--sans); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  .sheet { background: var(--ground); border-radius: 18px; padding: 20px 22px 18px; border: 1px solid var(--line); }
+  .top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 14px; }
+  .mark { font: italic 500 20px/1 var(--display); }
+  .mode { font: 500 9px/1 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); border: 1px solid var(--line); border-radius: 99px; padding: 5px 8px; }
+  .kicker { font: 500 10px/1.2 var(--mono); letter-spacing: .16em; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .task { font: 400 22px/1.1 var(--display); margin: 0 0 14px; }
+  .code { font: italic 500 54px/.95 var(--display); margin: 2px 0 12px; letter-spacing: -.02em; }
+  .row { display: grid; grid-template-columns: 112px 1fr; gap: 18px; align-items: start; }
+  .row.noframe { grid-template-columns: 1fr; }
+  .frame { width: 112px; aspect-ratio: 9/16; object-fit: cover; border-radius: 10px; border: 1px solid var(--line); background: #000; display: block; }
+  .word { font: italic 500 46px/.9 var(--display); margin: 0 0 8px; letter-spacing: -.02em; }
+  .confirmed .word { color: var(--confirmed); } .unverified .word { color: var(--unverified); }
+  .at { display: inline-block; font: 500 12px/1 var(--mono); border: 1px solid var(--line-strong); border-radius: 99px; padding: 7px 11px; margin-bottom: 10px; }
+  .reason { margin: 0 0 10px; }
+  .checks { display: flex; flex-wrap: wrap; gap: 6px 12px; margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--muted); }
+  .checks li::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; border: 1px solid var(--line-strong); vertical-align: 1px; }
+  .checks .pass::before { background: var(--confirmed); border-color: var(--confirmed); }
+  .checks .fail { color: var(--ink); } .checks .fail::before { background: var(--unverified); border-color: var(--unverified); }
+  .foot { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+  .open { font: 600 13px/1 var(--sans); color: var(--ground); background: var(--ink); border: 0; border-radius: 99px; padding: 10px 14px; cursor: pointer; white-space: nowrap; }
+  .wait { color: var(--muted); margin: 0; }
+  .pending .word { font-size: 32px; }
+  @media (max-width: 420px) { .row { grid-template-columns: 84px 1fr; } .frame { width: 84px; } .word { font-size: 38px; } .code { font-size: 44px; } }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script id="temoin-card" type="application/json">{}</script>
+<script>
+(function () {
+  "use strict";
+  var cfg = {};
+  try { cfg = JSON.parse(document.getElementById("temoin-card").textContent || "{}"); } catch (e) { cfg = {}; }
+  var BASE = typeof cfg.base === "string" ? cfg.base : "";
+  var PROTOCOL = "2026-01-26", nextId = 1, pending = {}, resize = function () {};
+  if (/^https:\/\/[a-z0-9.-]+$/.test(BASE) || /^http:\/\/localhost:\d+$/.test(BASE)) {
+    var faces = [["Bodoni Moda", "BodoniModa-Italic", "italic"], ["Bodoni Moda", "BodoniModa", "normal"], ["Mona Sans", "MonaSans", "normal"], ["Martian Mono", "MartianMono", "normal"]];
+    var css = faces.map(function (f) { return "@font-face{font-family:'" + f[0] + "';src:url('" + BASE + "/assets/fonts/" + f[1] + ".woff2') format('woff2');font-style:" + f[2] + ";font-weight:100 900;font-display:swap}"; }).join("");
+    var st = document.createElement("style"); st.textContent = css; document.head.appendChild(st);
+  }
+  var root = document.getElementById("root");
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = String(text); return n; }
+  function str(v) { return typeof v === "string" ? v : ""; }
+  function num(v) { return typeof v === "number" && isFinite(v) ? v : null; }
+  function safeId(v) { return /^t_[A-Za-z0-9_-]{8,32}$/.test(str(v)) ? str(v) : ""; }
+  function open(url) {
+    if (!/^https?:\/\//.test(url)) return;
+    if (window.openai && window.openai.openExternal) { window.openai.openExternal({ href: url }); return; }
+    request("ui/open-link", { url: url });
+  }
+  function sheet(tone) {
+    root.textContent = "";
+    var s = el("div", "sheet " + (tone || ""));
+    var top = el("div", "top"); top.appendChild(el("span", "mark", "Témoin"));
+    root.appendChild(s); s.appendChild(top); return { s: s, top: top };
+  }
+  function show(params) {
+    var sc = params && params.structuredContent;
+    if (!sc || typeof sc !== "object") { var w = sheet(""); w.s.appendChild(el("p", "wait", "No answer to draw.")); return resize(); }
+    if (sc.ok === false) { var r = sheet(""); r.s.appendChild(el("p", "reason", str(sc.reason))); return resize(); }
+    var page = BASE && safeId(sc.task_id) ? BASE + "/t/" + safeId(sc.task_id) : "";
+    if (str(sc.code) && str(sc.capture_url)) {  // create_task
+      var c = sheet("created");
+      c.top.appendChild(el("span", "mode", str(sc.mode) || "live"));
+      c.s.appendChild(el("p", "kicker", "The worker says this on camera first"));
+      c.s.appendChild(el("p", "code", str(sc.code)));
+      c.s.appendChild(el("p", "wait", "Send them the capture link. The window closes " + str(sc.expires_at).replace("T", " ").replace("Z", " UTC") + "."));
+      var f = el("div", "foot"); f.appendChild(el("span", "", "Task " + safeId(sc.task_id)));
+      var b = el("button", "open", "Open the capture page"); b.onclick = function () { open(str(sc.capture_url)); }; f.appendChild(b);
+      c.s.appendChild(f); return resize();
+    }
+    var status = str(sc.status), verdict = str(sc.verdict);
+    var tone = status === "done" ? (verdict === "confirmed" ? "confirmed" : "unverified") : "pending";
+    var v = sheet(tone);
+    v.top.appendChild(el("span", "mode", str(sc.mode) || "live"));
+    v.s.appendChild(el("p", "task", str(sc.description)));
+    var ev = num(sc.evidence_s);
+    var hasFrame = status === "done" && page;
+    var row = el("div", "row" + (hasFrame ? "" : " noframe"));
+    if (hasFrame) {
+      var img = el("img", "frame"); img.alt = ev !== null ? "The clip at " + ev.toFixed(1) + " s" : "A frame from the clip";
+      img.src = BASE + "/f/" + safeId(sc.task_id) + ".jpg"; img.onload = resize; row.appendChild(img);
+    }
+    var right = el("div", "");
+    var word = status === "done" ? verdict.toUpperCase() : status === "checking" ? "Watching and listening" : status === "expired" ? "Window closed" : "Waiting for the clip";
+    right.appendChild(el("p", "word", word));
+    if (ev !== null) right.appendChild(el("span", "at", "at " + ev.toFixed(1) + " s"));
+    right.appendChild(el("p", "reason", status === "done" ? str(sc.reason) : str(sc.next_step)));
+    if (Array.isArray(sc.checks) && sc.checks.length) {
+      var ul = el("ul", "checks");
+      sc.checks.forEach(function (ch) { if (ch && typeof ch === "object") ul.appendChild(el("li", ch.passed === true ? "pass" : ch.passed === false ? "fail" : "", str(ch.label))); });
+      right.appendChild(ul);
+    }
+    row.appendChild(right); v.s.appendChild(row);
+    var foot = el("div", "foot");
+    foot.appendChild(el("span", "", Array.isArray(sc.reads) && sc.reads.length ? sc.reads.length + (sc.reads.length === 1 ? " read" : " reads") + " by GPT-6.3 Astra" : "Task " + safeId(sc.task_id)));
+    if (page) { var o = el("button", "open", "Open the evidence"); o.onclick = function () { open(page + (ev !== null ? "?t=" + ev.toFixed(1) : "")); }; foot.appendChild(o); }
+    v.s.appendChild(foot);
+    resize();
+  }
+  function post(m) { m.jsonrpc = "2.0"; window.parent.postMessage(m, "*"); }
+  function request(method, params, done, ms) {
+    var id = nextId++; pending[id] = done || function () {};
+    post({ id: id, method: method, params: params });
+    setTimeout(function () { if (pending[id]) { var d = pending[id]; delete pending[id]; d(null, { code: -1 }); } }, ms || 15000);
+  }
+  function notify(method, params) { post({ method: method, params: params || {} }); }
+  window.addEventListener("message", function (e) {
+    if (e.source !== window.parent) return;
+    var m = e.data;
+    if (!m || typeof m !== "object" || m.jsonrpc !== "2.0") return;
+    if (m.method === undefined && m.id != null) { var done = pending[m.id]; delete pending[m.id]; if (done) done(m.error ? null : m.result, m.error); return; }
+    switch (m.method) {
+      case "ui/notifications/tool-result": show(m.params); break;
+      case "ui/resource-teardown": case "ping": if (m.id != null) post({ id: m.id, result: {} }); break;
+      default: if (m.id != null) post({ id: m.id, error: { code: -32601, message: "Method not found" } });
+    }
+  });
+  function watchSize() {
+    var lastW = 0, lastH = 0, queued = false;
+    function measure() {
+      if (!queued) return; queued = false;
+      var h = Math.ceil(document.documentElement.getBoundingClientRect().height), w = Math.ceil(window.innerWidth);
+      if (w !== lastW || h !== lastH) { lastW = w; lastH = h; notify("ui/notifications/size-changed", { width: w, height: h }); }
+    }
+    resize = function () { if (queued) return; queued = true; requestAnimationFrame(measure); setTimeout(measure, 60); };
+    resize();
+  }
+  var first = sheet(""); first.s.appendChild(el("p", "wait", "One moment."));
+  if (window.openai && window.openai.toolOutput) show({ structuredContent: window.openai.toolOutput });
+  if (window.parent === window) return;
+  request("ui/initialize", { appInfo: { name: "temoin-card", version: String(cfg.version || 1) }, appCapabilities: {}, protocolVersion: PROTOCOL },
+    function () { notify("ui/notifications/initialized"); watchSize(); }, 30000);
+})();
+</script>
+</body>
+</html>

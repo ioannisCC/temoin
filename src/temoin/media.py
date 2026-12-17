@@ -208,3 +208,13 @@ async def traces(path: Path, duration_s: float, has_audio: bool) -> dict[str, ob
         sound = [round(v, 3) for v in _bucket(pts, duration_s)][: len(motion)]
         sound += [0.0] * (len(motion) - len(sound))
     return {"step_s": TRACE_STEP_S, "motion": motion, "sound": sound}
+
+
+async def frame_at(path: Path, t: float, width: int = 360) -> bytes:
+    """One JPEG frame at second t, for the in-chat card."""
+    out, _ = await _run(
+        [FFMPEG, "-hide_banner", "-ss", f"{max(0.0, t):.3f}", "-i", str(path), "-frames:v", "1", "-vf", f"scale={width}:-2",
+         "-q:v", "4", "-f", "image2", "-c:v", "mjpeg", "pipe:1"],
+        timeout_s=30,
+    )  # fmt: skip
+    return out

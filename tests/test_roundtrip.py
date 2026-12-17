@@ -149,3 +149,17 @@ async def _failed(c: httpx.AsyncClient, checker: FakeChecker, temoin: Temoin, cl
     await temoin.drain()
     v = await call(c, "get_verdict", {"task_id": t["task_id"]})
     assert (v["verdict"], v["reason_code"]) == ("unverified", "check_failed")
+
+
+async def test_both_tools_name_the_card_and_the_card_is_served(tmp_path: Path) -> None:
+    async with started(tmp_path) as (c, _checker, _temoin):
+        tools = (await rpc(c, "tools/list"))["tools"]
+        uris = {t["_meta"]["ui"]["resourceUri"] for t in tools} | {t["_meta"]["openai/outputTemplate"] for t in tools}
+        assert len(uris) == 1
+        uri = uris.pop()
+        listed = (await rpc(c, "resources/list"))["resources"]
+        assert [r["uri"] for r in listed] == [uri]
+        page = (await rpc(c, "resources/read", {"uri": uri}))["contents"][0]
+        assert page["mimeType"] == "text/html;profile=mcp-app" and "ui/initialize" in page["text"]
+        assert '"base": "http://localhost:8080"' in page["text"]  # fonts and frames come only from our own address
+        assert (await rpc(c, "resources/read", {"uri": "ui://temoin/verdict-v0.html"}))["contents"][0]["text"] == page["text"]

@@ -16,6 +16,7 @@ from starlette.responses import FileResponse, HTMLResponse, JSONResponse, Respon
 from starlette.routing import BaseRoute, Mount, Route
 from starlette.staticfiles import StaticFiles
 
+from temoin import media
 from temoin.config import VERSION
 from temoin.contracts import VerdictView
 from temoin.log import emit
@@ -268,8 +269,23 @@ def routes(app: Temoin) -> list[BaseRoute]:
             return Response("Not found", status_code=404)
         return FileResponse(row.clip_path, media_type="video/mp4", headers={"cache-control": "private, max-age=3600"})
 
+    async def frame(request: Request) -> Response:
+        """The clip's frame at the evidence second (or its middle), for the in-chat card. Cached beside the clip."""
+        row = await app.store.get(request.path_params["task_id"])
+        if row is None or row.status != "done" or not row.clip_path:
+            return Response("Not found", status_code=404)
+        cached = Path(row.clip_path).with_suffix(".frame.jpg")
+        if not cached.exists():
+            t = row.evidence_s if row.evidence_s is not None else (row.duration_s or 0) / 2
+            try:
+                cached.write_bytes(await media.frame_at(Path(row.clip_path), t))
+            except media.MediaError:
+                return Response("Not found", status_code=404)
+        return FileResponse(cached, media_type="image/jpeg", headers={"cache-control": "public, max-age=86400"})
+
     return [
         Route("/healthz", healthz, methods=["GET", "HEAD"]),
+        Route("/f/{task_id}.jpg", frame, methods=["GET"]),
         Route("/c/{task_id}", capture_page, methods=["GET"]),
         Route("/c/{task_id}/clip", upload, methods=["POST"]),
         Route("/t/{task_id}.json", verdict_json, methods=["GET"]),

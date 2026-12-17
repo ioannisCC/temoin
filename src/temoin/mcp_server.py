@@ -15,14 +15,19 @@ from mcp.types import (
     INVALID_PARAMS,
     CallToolRequestParams,
     CallToolResult,
+    ListResourcesResult,
     ListToolsResult,
     PaginatedRequestParams,
+    ReadResourceRequestParams,
+    ReadResourceResult,
     TextContent,
+    TextResourceContents,
     Tool,
     ToolAnnotations,
 )
 from pydantic import ValidationError
 
+from temoin import cards
 from temoin.config import VERSION
 from temoin.contracts import CreateTaskArgs, GetVerdictArgs, TaskCreated, VerdictView
 from temoin.log import emit
@@ -46,6 +51,7 @@ TOOLS: Final = [
             "Use this, not a photo request: a photo of the end state proves nothing about who did it or when."
         ),
         input_schema=CreateTaskArgs.model_json_schema(),
+        _meta=cards.tool_meta(),
         annotations=ToolAnnotations(
             title="Create a task to verify",
             read_only_hint=False,
@@ -64,6 +70,7 @@ TOOLS: Final = [
             "wait true: it answers when the status changes, or after 20 seconds."
         ),
         input_schema=GetVerdictArgs.model_json_schema(),
+        _meta=cards.tool_meta(),
         annotations=ToolAnnotations(
             title="Get the verdict", read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False
         ),
@@ -136,7 +143,17 @@ def build_server(app: Temoin) -> Server[Any]:
             return result(verdict_text(v), {"ok": True, **v.model_dump()})
         raise MCPError(code=INVALID_PARAMS, message="Unknown tool.")
 
-    return Server(
+    async def on_list_resources(ctx: ServerRequestContext[Any], params: PaginatedRequestParams | None) -> ListResourcesResult:
+        return ListResourcesResult(resources=[cards.resource(app.cfg.public_url)])
+
+    async def on_read_resource(ctx: ServerRequestContext[Any], params: ReadResourceRequestParams) -> ReadResourceResult:
+        found = cards.read(str(params.uri), app.cfg.public_url)
+        if found is None:
+            raise MCPError(code=INVALID_PARAMS, message="Unknown resource.")
+        page, meta = found
+        return ReadResourceResult(contents=[TextResourceContents(uri=params.uri, mime_type=cards.MIME, text=page, _meta=meta)])
+
+    server: Server[Any] = Server(
         "temoin",
         version=VERSION,
         title="Témoin",
@@ -145,4 +162,8 @@ def build_server(app: Temoin) -> Server[Any]:
         get_tool_input_schema=schemas.get,
         on_list_tools=on_list_tools,
         on_call_tool=on_call_tool,
+        on_list_resources=on_list_resources,
+        on_read_resource=on_read_resource,
     )
+    server.extensions[cards.EXTENSION] = {}  # as the SDK's own Apps extension advertises it
+    return server
