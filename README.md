@@ -10,6 +10,10 @@
   <a href="https://youtu.be/53eQMlzJaxk">The launch film</a>
 </p>
 
+<p align="center">
+  <a href="https://youtu.be/53eQMlzJaxk"><img src="launch/film-poster.png" alt="Watch the 60-second launch film" width="720"></a>
+</p>
+
 Agents now pay people for work in the physical world. Témoin is the witness. The agent opens a task, the worker films
 it in one take saying a one-time code, GPT-6.3 Astra watches and listens to the clip, and plain code decides:
 `confirmed` or `unverified`, the second it happened, and why.
