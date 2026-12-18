@@ -258,7 +258,7 @@ def page(app: Temoin) -> str:
   <div class="panels">
     <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, three tools</li><li>Your agent's record with each worker</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
     <div class="panel panel-wide"><h3>Measured</h3>{_measured(f)}</div>
-    <div class="panel"><h3>Coming soon</h3><ul class="plain"><li>Payment released on confirmed</li><li>A record the worker carries to every agent</li><li>Any task you can film</li><li>Live video</li></ul></div>
+    <div class="panel"><h3>Coming soon</h3><ul class="plain"><li>Live capture: the code appears only once you're filming</li><li>Payment released on confirmed</li><li>A record the worker carries to every agent</li><li>Any task you can film</li><li>Live video</li></ul></div>
   </div>
 </section>
 
