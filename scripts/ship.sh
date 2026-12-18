@@ -12,7 +12,7 @@
 set -euo pipefail
 
 SERVICE="${SHIP_SERVICE:-temoin}"
-URL="${SHIP_URL:-${TEMOIN_URL:-https://temoin-production.up.railway.app}}"
+URL="${SHIP_URL:-${TEMOIN_URL:-https://temoin.dev}}"
 TIMEOUT="${SHIP_TIMEOUT:-900}"
 REF="${1:-HEAD}"
 PAGES=(/healthz / /llms.txt)
