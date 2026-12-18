@@ -209,7 +209,7 @@ def page(app: Temoin) -> str:
 </section>
 
 <section class="section wrap" id="why" aria-labelledby="why-h">
-  <h2 class="statement" id="why-h" data-statement>Agents now pay people for real-world work. <span class="statement-soft">The work happens out of sight, and the money moves on proof. A photo is easy to stage and easy to send twice.</span> <mark><span class="statement-lead"><span class="statement-seal">{seal_o("why")}</span>Témoin</span> is the witness in between.</mark></h2>
+  <h2 class="statement" id="why-h" data-statement><span class="statement-top">Agents now pay people for real-world work.</span> <span class="statement-soft">The work happens out of sight, and the money moves on proof. A photo is easy to stage and easy to send twice.</span> <mark><span class="statement-lead"><span class="statement-seal">{seal_o("why")}</span>Témoin</span> is the witness in between.</mark></h2>
 </section>
 
 <section class="section wrap" id="fakes" aria-labelledby="fakes-h">

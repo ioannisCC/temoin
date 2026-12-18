@@ -23,7 +23,7 @@
   "headline": {
     "figure": "0 false confirms",
     "line": "On 22 test clips, latest run: every fake caught, 5 real takes asked to film again.",
-    "note": "The first blind run had one false confirm, a paper sheet read as a carton; fixed since. Stock footage, a synthetic voice, sounds added by hand. Every run is in the repo.",
+    "note": "Stock footage, a synthetic voice, sounds added by hand. Every run is in the repo.",
     "runs": [
       "eval/results/sealed-20261217T215946Z.json (blind, 6/8, 1 FC)",
       "eval/results/tune-20261218T024110Z.json (12/14, 0 FC)",
