@@ -41,7 +41,8 @@ CREATE TABLE IF NOT EXISTS tasks (
   mode             TEXT NOT NULL CHECK (mode IN ('live', 'fixture')),
   updated_at       TEXT NOT NULL,
   caller           TEXT NOT NULL DEFAULT '',
-  worker_key       TEXT NOT NULL DEFAULT ''
+  worker_key       TEXT NOT NULL DEFAULT '',
+  own_key          INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS tasks_sha ON tasks (clip_sha256);
 CREATE TABLE IF NOT EXISTS events (
@@ -89,6 +90,7 @@ class TaskRow:
     usage: dict[str, Any]
     mode: str
     updated_at: str
+    own_key: bool  # checked on the caller's own OpenAI key; the key itself lives in memory only, never here
 
 
 @dataclass(frozen=True)
@@ -118,6 +120,8 @@ class Store:
             self._db.execute("ALTER TABLE tasks ADD COLUMN caller TEXT NOT NULL DEFAULT ''")
         if "worker_key" not in columns:  # a database from before the track record (17 Dec, night)
             self._db.execute("ALTER TABLE tasks ADD COLUMN worker_key TEXT NOT NULL DEFAULT ''")
+        if "own_key" not in columns:  # a database from before callers could send their own key (18 Dec): a flag, never the key
+            self._db.execute("ALTER TABLE tasks ADD COLUMN own_key INTEGER NOT NULL DEFAULT 0")
         self._db.execute("CREATE INDEX IF NOT EXISTS tasks_caller ON tasks (caller, status)")
         self._db.execute("CREATE INDEX IF NOT EXISTS tasks_worker ON tasks (worker_key, created_at)")
         self._lock = asyncio.Lock()
@@ -137,12 +141,13 @@ class Store:
         mode: str,
         caller: str = "",
         worker_key: str = "",
+        own_key: bool = False,
     ) -> None:
         at = iso(now_utc())
         await self._run(
             "INSERT INTO tasks (id, description, code, capture_token, created_at, expires_at, status, mode, updated_at, caller,"
-            " worker_key) VALUES (?, ?, ?, ?, ?, ?, 'awaiting_clip', ?, ?, ?, ?)",
-            (id, description, code, capture_token, at, expires_at, mode, at, caller, worker_key),
+            " worker_key, own_key) VALUES (?, ?, ?, ?, ?, ?, 'awaiting_clip', ?, ?, ?, ?, ?)",
+            (id, description, code, capture_token, at, expires_at, mode, at, caller, worker_key, int(own_key)),
         )
 
     async def by_worker(self, worker_key: str) -> list[WorkerTask]:
@@ -235,10 +240,11 @@ class Store:
         row = cur.fetchone()
         return str(row["id"]) if row else None
 
-    async def clips_today(self) -> int:
-        """Clips received since midnight UTC: the daily check cap counts these."""
+    async def house_clips_today(self) -> int:
+        """Clips received since midnight UTC for tasks on the house key: the daily cap counts these, not own-key ones."""
         cur = await self._run(
-            "SELECT COUNT(*) AS n FROM tasks WHERE clip_received_at >= ?", (now_utc().strftime("%Y-%m-%dT00:00:00Z"),)
+            "SELECT COUNT(*) AS n FROM tasks WHERE clip_received_at >= ? AND own_key = 0",
+            (now_utc().strftime("%Y-%m-%dT00:00:00Z"),),
         )
         return int(cur.fetchone()["n"])
 
@@ -283,4 +289,5 @@ def _row(r: sqlite3.Row) -> TaskRow:
         usage=json.loads(r["usage_json"] or "{}"),
         mode=r["mode"],
         updated_at=r["updated_at"],
+        own_key=bool(r["own_key"]),
     )

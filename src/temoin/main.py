@@ -7,7 +7,7 @@ machine (the transport-security shape is FindLand's connector's, credited in DEP
 from __future__ import annotations
 
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from typing import Final
 from urllib.parse import urlsplit
@@ -43,20 +43,31 @@ def transport_security(public_url: str) -> TransportSecuritySettings:
     )
 
 
+def _astra(cfg: Settings, key: str) -> Astra:
+    return Astra(key, cfg.model, reasoning=cfg.reasoning, max_reads=cfg.max_reads, max_input_tokens=cfg.max_input_tokens)
+
+
 def checker_for(cfg: Settings) -> Checker | None:
     if cfg.fixture:
         return FakeChecker()
     if cfg.openai_api_key:
-        return Astra(
-            cfg.openai_api_key, cfg.model, reasoning=cfg.reasoning, max_reads=cfg.max_reads, max_input_tokens=cfg.max_input_tokens
-        )
+        return _astra(cfg, cfg.openai_api_key)
     return None  # fail closed: no key, no checks; every clip ends unverified with check_failed
 
 
-def app(settings: Settings | None = None, checker: Checker | None = None) -> Starlette:
+def own_checker_for(cfg: Settings) -> Callable[[str], Checker]:
+    """A checker on a caller's own OpenAI key: the same model and settings as the house one. Fixture mode calls no model."""
+    if cfg.fixture:
+        return lambda _key: FakeChecker()
+    return lambda key: _astra(cfg, key)
+
+
+def app(
+    settings: Settings | None = None, checker: Checker | None = None, own_checker: Callable[[str], Checker] | None = None
+) -> Starlette:
     cfg = settings or from_env()
     store = Store(cfg.data_dir / "temoin.db")
-    temoin = Temoin(cfg, store, checker or checker_for(cfg))
+    temoin = Temoin(cfg, store, checker or checker_for(cfg), own_checker or own_checker_for(cfg))
     server = build_server(temoin)
     mcp_app = server.streamable_http_app(
         streamable_http_path="/mcp",

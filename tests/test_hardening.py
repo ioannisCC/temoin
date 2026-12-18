@@ -115,8 +115,8 @@ async def test_two_uploads_at_once_keep_one_clip_and_its_own_file(tmp_path: Path
 async def test_the_daily_cap_refuses_before_reading_the_clip(tmp_path: Path, clip: Path, silent_clip: Path) -> None:
     async with started(tmp_path, daily_checks=1) as (c, checker, temoin):
         sent = []
-        for src in (clip, silent_clip):
-            t = await call(c, "create_task", {"description": "Close the box lid"})
+        tasks = [await call(c, "create_task", {"description": "Close the box lid"}) for _ in range(2)]  # both before the cap
+        for t, src in zip(tasks, (clip, silent_clip), strict=True):
             k = parse_qs(urlsplit(t["capture_url"]).query)["k"][0]
             checker.observation = heard(t["code"])
             sent.append(await c.post(f"/c/{t['task_id']}/clip", params={"k": k}, content=src.read_bytes()))

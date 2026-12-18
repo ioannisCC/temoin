@@ -254,7 +254,7 @@ def page(app: Temoin) -> str:
   <div class="panels">
     <div class="panel"><h3>Live</h3><ul class="plain"><li>MCP server, three tools</li><li>Your agent's record with each worker</li><li>Capture page</li><li>Evidence page</li><li>Verdict card in chat</li></ul></div>
     <div class="panel panel-wide"><h3>Measured</h3>{_measured(f)}</div>
-    <div class="panel"><h3>Not built yet</h3><ul class="plain"><li>Payment released on confirmed</li><li>A record the worker carries to every agent</li><li>Any task you can film</li><li>Live video</li></ul></div>
+    <div class="panel"><h3>Coming soon</h3><ul class="plain"><li>Payment released on confirmed</li><li>A record the worker carries to every agent</li><li>Any task you can film</li><li>Live video</li></ul></div>
   </div>
 </section>
 
@@ -275,7 +275,8 @@ def page(app: Temoin) -> str:
   <div class="connect">
     <div class="connect-text">
       <h2 id="connect-h">Connect your agent</h2>
-      <p>An MCP server. No key, no account. {works}</p>
+      <p>An MCP server. No account. {works}</p>
+      <p>{e(str(app.cfg.daily_checks))} free checks a day while we launch. For more, send your own OpenAI key in the X-OpenAI-Key header: it is held in memory until the clip is checked, never stored.</p>
       <ol class="plain numbered"><li>Add a custom MCP server</li><li>Paste the endpoint, no auth</li><li>Ask your agent to hire someone and check before paying</li></ol>
     </div>
     <div class="endpoint">

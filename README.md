@@ -54,6 +54,9 @@ checked against those words, so a vague task lets the wrong object or place pass
 Tools: `create_task(description, window_minutes, worker)`, `get_verdict(task_id, wait)` and `get_track_record(worker)`.
 `worker` is your own private id for the person (a UUID is ideal): Témoin keeps their record under its hash, never the id.
 
+Témoin gives 60 free checks a day while we launch. For more, send your own OpenAI key in the `X-OpenAI-Key` header:
+it is held in memory only until your clip is checked, and never stored.
+
 ## Run it yourself
 
 ```bash

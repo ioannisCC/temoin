@@ -12,6 +12,7 @@ import json
 import secrets
 import shutil
 from collections import Counter
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import timedelta
 from pathlib import Path
@@ -64,6 +65,7 @@ UPLOAD_TEXT: dict[UploadRefusal, str] = {
 RECENT: Final = 10  # tasks a track record lists one by one
 ENCODES_AT_ONCE: Final = 2  # ffmpeg is CPU-bound; more at once only slows each down
 CHECKS_AT_ONCE: Final = 4  # live checks in flight; the rest wait their turn inside their own deadline
+KEY_LOST: Final = "your key was not kept across a restart; create a new task"
 
 
 class Busy(Exception):
@@ -72,6 +74,10 @@ class Busy(Exception):
 
 class TooManyOpen(Exception):
     """This caller already holds `open_per_caller` open tasks."""
+
+
+class DailyCapReached(Exception):
+    """Today's checks on the house key are used up; a caller who sends their own key is not held by the cap."""
 
 
 def _expired(row: TaskRow | WorkerTask) -> bool:
@@ -98,10 +104,16 @@ def _error_name(e: BaseException) -> str:
 
 
 class Temoin:
-    def __init__(self, cfg: Settings, store: Store, checker: Checker | None) -> None:
+    def __init__(
+        self, cfg: Settings, store: Store, checker: Checker | None, own_checker: Callable[[str], Checker] | None = None
+    ) -> None:
         self.cfg = cfg
         self.store = store
-        self.checker = checker
+        self.checker = checker  # the house key's checker
+        self.own_checker = own_checker  # builds a checker on a caller's own key
+        # task_id -> the caller's own OpenAI key. Memory only: never written to SQLite, an event, a log or an answer. A
+        # key leaves when its check starts (the check holds it until it ends), when the task ends, or by sweep().
+        self._keys: dict[str, str] = {}
         self.clips = cfg.data_dir / "clips"
         self.clips.mkdir(parents=True, exist_ok=True)
         self._running: set[asyncio.Task[Any]] = set()
@@ -115,7 +127,10 @@ class Temoin:
 
     # -- tasks -------------------------------------------------------------------------------------------------------
 
-    async def create_task(self, args: CreateTaskArgs, *, caller: str = "") -> TaskCreated:
+    async def create_task(self, args: CreateTaskArgs, *, caller: str = "", key: str | None = None) -> TaskCreated:
+        """key: the caller's own OpenAI key, shape-checked at the edge. Without one, the task is checked on the house key."""
+        if key is None and await self.store.house_clips_today() >= self.cfg.daily_checks:
+            raise DailyCapReached
         if caller and await self.store.open_by(caller) >= self.cfg.open_per_caller:
             raise TooManyOpen
         task_id = "t_" + secrets.token_urlsafe(9)
@@ -126,8 +141,8 @@ class Temoin:
         code = codes.new_code(open_codes | await self.store.recent_codes()) or codes.new_code(open_codes)
         if code is None:
             raise Busy
-        key = worker_key(args.worker) if args.worker else ""
-        before = await self._record(key) if key else None  # the record as it stood before this task
+        wkey = worker_key(args.worker) if args.worker else ""
+        before = await self._record(wkey) if wkey else None  # the record as it stood before this task
         expires = now_utc() + timedelta(minutes=args.window_minutes)
         await self.store.create(
             id=task_id,
@@ -137,9 +152,12 @@ class Temoin:
             expires_at=iso(expires),
             mode=self.mode,
             caller=caller,
-            worker_key=key,
+            worker_key=wkey,
+            own_key=key is not None,
         )
-        attrs = {"window_minutes": args.window_minutes, "worker": bool(key)}
+        if key is not None:
+            self._keys[task_id] = key
+        attrs = {"window_minutes": args.window_minutes, "worker": bool(wkey), "own_key": key is not None}
         await self.store.event("task.created", task_id, attrs)
         emit("task.created", {"task_id": task_id, **attrs})
         return TaskCreated(
@@ -149,6 +167,7 @@ class Temoin:
             expires_at=iso(expires),
             say=f"Film the task in one take and say “{code}” on camera before doing it.",
             track_record=before,
+            own_key=key is not None,
         )
 
     async def track_record(self, worker: str) -> TrackRecord:
@@ -198,7 +217,7 @@ class Temoin:
             return "has_clip"
         if _expired(row):
             return "expired"
-        if await self.store.clips_today() >= self.cfg.daily_checks:
+        if not row.own_key and await self.store.house_clips_today() >= self.cfg.daily_checks:
             return "busy"
         return None
 
@@ -268,9 +287,14 @@ class Temoin:
 
     async def run_check(self, task_id: str) -> Decision | None:
         """One check per clip. Any failure ends as `unverified` with check_failed: the agent holds payment."""
+        key = self._keys.pop(task_id, None)  # out of the table now; this call holds it until the check ends
         row = await self.store.get(task_id)
         if row is None or row.status != "checking" or not row.clip_path:
             return None
+        if row.own_key and key is None:  # the key lived in this process's memory only: never fall back to the house key
+            lost = refuse("check_failed", f"{KEY_LOST.capitalize()}.")
+            await self._finish(task_id, lost, CheckResult(None, [], {"steps": 0}, error=KEY_LOST), 0.0)
+            return lost
         clip = Path(row.clip_path)
         loop = asyncio.get_running_loop()
         started = loop.time()
@@ -278,13 +302,14 @@ class Temoin:
         result = CheckResult(None, [], error="check did not run")
         try:
             meta = await media.probe(clip)
-            if self.checker is None:
+            checker = self.checker
+            if key is not None:
+                checker = self.own_checker(key) if self.own_checker else None
+            if checker is None:
                 result = CheckResult(None, [], error="checker unavailable: no API key")
             else:
                 async with self._check:
-                    result = await asyncio.wait_for(
-                        self.checker.check(clip, meta, row.description), timeout=self.cfg.verify_timeout_s
-                    )
+                    result = await asyncio.wait_for(checker.check(clip, meta, row.description), timeout=self.cfg.verify_timeout_s)
         except TimeoutError:
             result = CheckResult(None, [], error="timed out")
         except Exception as e:  # noqa: BLE001  the boundary: any failure becomes a refusal value, never a confirm
@@ -296,6 +321,7 @@ class Temoin:
         return decision
 
     async def _finish(self, task_id: str, decision: Decision, result: CheckResult, seconds: float) -> None:
+        self._keys.pop(task_id, None)  # every way a task ends comes through here
         usage = {**result.usage, "seconds": seconds, **({"error": result.error} if result.error else {})}
         await self.store.finish(
             task_id,
@@ -327,13 +353,20 @@ class Temoin:
             self.start_check(task_id)
 
     async def sweep(self) -> None:
-        """A check that outlived its deadline with nothing running for it ends as check_failed, never stays checking."""
+        """A check that outlived its deadline with nothing running for it ends as check_failed, never stays checking.
+        A caller's key goes once its task is done or its window closed with no clip."""
         late = await self.store.stuck(older_than_s=self.cfg.verify_timeout_s + 120)
         running = {t.get_name() for t in self._running}
         for task_id in late:
             if f"check:{task_id}" not in running:
                 emit("check.swept", {"task_id": task_id})
                 await self._finish(task_id, refuse("check_failed"), CheckResult(None, [], error="swept"), 0.0)
+        for task_id in list(self._keys):
+            if task_id in self._receiving:  # a clip is arriving: its check takes the key
+                continue
+            row = await self.store.get(task_id)
+            if row is None or row.status == "done" or _expired(row):
+                self._keys.pop(task_id, None)
 
     async def drain(self) -> None:
         if self._running:

@@ -162,8 +162,8 @@ async def test_a2a_opens_a_task_for_a_worker_and_reads_the_record_from_a_data_pa
 
 
 async def test_an_old_database_gains_the_worker_key_in_place(tmp_path: Path) -> None:
-    old = re.sub(r",\s*caller[^\n]*\n\s*worker_key[^\n]*", "", SCHEMA)
-    assert "caller" not in old and "worker_key" not in old
+    old = re.sub(r",\s*caller[^\n]*\n\s*worker_key[^\n]*\n\s*own_key[^\n]*", "", SCHEMA)
+    assert "caller" not in old and "worker_key" not in old and "own_key" not in old
     path = tmp_path / "temoin.db"
     with closing(sqlite3.connect(path)) as db:
         db.executescript(old)
@@ -176,9 +176,11 @@ async def test_an_old_database_gains_the_worker_key_in_place(tmp_path: Path) -> 
     store = Store(path)
     try:
         with closing(sqlite3.connect(path)) as db:
-            assert {r[1] for r in db.execute("PRAGMA table_info(tasks)")} >= {"caller", "worker_key"}
+            assert {r[1] for r in db.execute("PRAGMA table_info(tasks)")} >= {"caller", "worker_key", "own_key"}
             assert "tasks_worker" in {r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type = 'index'")}
             assert db.execute("SELECT worker_key FROM tasks").fetchall() == [("",)]
         assert await store.by_worker("") == []  # tasks with no worker are nobody's record
+        old_row = await store.get("t_oldtask01")
+        assert old_row is not None and old_row.own_key is False  # an old task was checked on the house key
     finally:
         store.close()

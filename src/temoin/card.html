@@ -16,8 +16,8 @@
   .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 14px; }
   .mark { display: inline-flex; align-items: baseline; font: 700 26px/1 var(--display); letter-spacing: -.01em; }
   .mark svg { width: .56em; height: .7em; margin: 0 .035em; flex: none; }
-  .mode { font: 600 11px/1 var(--sans); letter-spacing: .16em; text-transform: uppercase; background: var(--raised); border-radius: 6px; padding: 6px 8px; }
-  .kicker { font: 600 11px/1.2 var(--sans); letter-spacing: .16em; text-transform: uppercase; margin: 0 0 6px; }
+  .mode { font: 600 12px/1 var(--sans); background: var(--raised); border-radius: 6px; padding: 6px 8px; }
+  .kicker { font: 600 14px/1.3 var(--sans); margin: 0 0 6px; }
   .task { font: 700 24px/1.12 var(--display); margin: 0 0 14px; }
   .code { font: 700 52px/.95 var(--display); margin: 2px 0 12px; letter-spacing: -.015em; background: var(--ink); color: var(--ground); border-radius: 6px; padding: 10px 14px 14px; }
   .row { display: grid; grid-template-columns: 112px 1fr; gap: 18px; align-items: start; }
@@ -97,7 +97,7 @@
     var page = BASE && safeId(sc.task_id) ? BASE + "/t/" + safeId(sc.task_id) : "";
     if (str(sc.code) && str(sc.capture_url)) {  // create_task
       var c = sheet("created");
-      c.top.appendChild(el("span", "mode", str(sc.mode) || "live"));
+      c.top.appendChild(el("span", "mode", (s => s.charAt(0).toUpperCase() + s.slice(1))(str(sc.mode) || "live")));
       c.s.appendChild(el("p", "kicker", "The worker says this on camera first"));
       c.s.appendChild(el("p", "code", str(sc.code)));
       c.s.appendChild(el("p", "wait", "Send them the capture link. The window closes " + str(sc.expires_at).replace("T", " ").replace("Z", " UTC") + "."));
@@ -108,7 +108,7 @@
     var status = str(sc.status), verdict = str(sc.verdict);
     var tone = status === "done" ? (verdict === "confirmed" ? "confirmed" : "unverified") : "pending";
     var v = sheet(tone);
-    v.top.appendChild(el("span", "mode", str(sc.mode) || "live"));
+    v.top.appendChild(el("span", "mode", (s => s.charAt(0).toUpperCase() + s.slice(1))(str(sc.mode) || "live")));
     v.s.appendChild(el("p", "task", str(sc.description)));
     var ev = num(sc.evidence_s);
     var hasFrame = status === "done" && page;

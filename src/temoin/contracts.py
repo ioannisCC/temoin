@@ -174,6 +174,7 @@ class TaskCreated(Strict):
     expires_at: str
     say: str
     track_record: TrackRecord | None = None  # the worker's record before this task, only when a worker was given
+    own_key: bool = False  # checked on the caller's own OpenAI key (held in memory until the check, never stored)
 
 
 class VerdictView(Strict):
