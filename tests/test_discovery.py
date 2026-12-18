@@ -77,3 +77,13 @@ async def test_the_home_page_carries_search_tags_and_structured_data(tmp_path: P
         # The Product Hunt badge comes from web/facts.json, and the policy lets its one image host through
         assert 'class="ph-badge"' in html and "post_id=1368744" in html
         assert "img-src 'self' data: https://api.producthunt.com;" in home.headers["content-security-policy"]
+
+
+async def test_a_browser_opening_mcp_lands_on_the_connect_steps(tmp_path: Path) -> None:
+    async with started(tmp_path) as (c, _, _):
+        page = await c.get("/mcp", headers={"accept": "text/html,application/xhtml+xml,*/*;q=0.8"})
+        assert page.status_code == 303 and page.headers["location"] == "/#connect"
+        # Anything that is not a browser asking for a page goes on to the MCP transport, which refuses a GET without
+        # text/event-stream (406). A GET that does ask for the stream is never redirected (checked by the accept rule).
+        plain = await c.get("/mcp", headers={"accept": "application/json"})
+        assert plain.status_code == 406

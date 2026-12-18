@@ -14,7 +14,10 @@ from urllib.parse import urlsplit
 
 from mcp.server.transport_security import TransportSecuritySettings
 from starlette.applications import Starlette
+from starlette.datastructures import Headers
+from starlette.responses import RedirectResponse
 from starlette.routing import BaseRoute, Mount
+from starlette.types import Receive, Scope, Send
 
 from temoin import landing, web
 from temoin.astra import Astra
@@ -98,7 +101,21 @@ def app(
         await temoin.drain()
         store.close()
 
-    routes: list[BaseRoute] = [*landing.routes(temoin), *Discovery(temoin).routes(), *web.routes(temoin), Mount("/", app=mcp_app)]
+    async def mcp_or_page(scope: Scope, receive: Receive, send: Send) -> None:
+        """A person who opens /mcp in a browser lands on the connect steps; MCP clients never ask for HTML."""
+        if scope["type"] == "http" and scope["method"] == "GET" and scope["path"] == "/mcp":
+            accept = Headers(scope=scope).get("accept", "")
+            if "text/html" in accept and "text/event-stream" not in accept:
+                await RedirectResponse("/#connect", status_code=303)(scope, receive, send)
+                return
+        await mcp_app(scope, receive, send)
+
+    routes: list[BaseRoute] = [
+        *landing.routes(temoin),
+        *Discovery(temoin).routes(),
+        *web.routes(temoin),
+        Mount("/", app=mcp_or_page),
+    ]
     starlette = Starlette(routes=routes, lifespan=lifespan)
     starlette.state.temoin = temoin
     return starlette
