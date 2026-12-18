@@ -6,8 +6,7 @@
 
 <p align="center">
   <a href="https://temoin.dev">Live site</a> &nbsp;
-  <a href="https://temoin.dev/llms.txt">llms.txt</a> &nbsp;
-  <a href="docs/demo.md">The demo</a>
+  <a href="https://temoin.dev/llms.txt">llms.txt</a>
 </p>
 
 Agents now pay people for work in the physical world. Témoin is the witness. The agent opens a task, the worker films
@@ -82,7 +81,6 @@ more than three task types are designed, not built.
 | `src/temoin/` | The server: MCP tools, A2A and discovery, capture and evidence pages, the Astra client, the verdict rules |
 | `web/` | Styles, scripts, fonts, brand marks, and `facts.json` (the launch facts the home page shows) |
 | `eval/` | The test protocol, labels, the seal and the runner |
-| `docs/` | The demo plan and one file per decision |
 | `tests/` | The gate: round trip, refusals, the review's holes, discovery and A2A |
 
 Agents working in this repo: read [AGENTS.md](AGENTS.md).

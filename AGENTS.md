@@ -13,8 +13,6 @@ Challenge (Product Hunt): build Thu 17 Dec 15:45 → launch scheduled by Fri 18 
 |---|---|
 | `src/temoin/` | `mcp_server.py` (the two tools and `answer_tool`, the one call path), `discovery.py` (llms.txt, cards, A2A, robots), `service.py` (tasks, uploads, checks), `astra.py` (the only OpenAI port), `verdict.py` (the rules), `web.py` and `landing.py` (pages), `brand.py` (the seal-o). |
 | `web/` | `assets/` (CSS, JS, fonts, brand marks) and `facts.json`: launch facts the home page shows; null means not measured. |
-| `docs/decisions/` | One dated file per one-way door. |
-| `docs/demo.md` | The demo: one sentence, the cast, the 60-second film, what is mocked. |
 | `eval/` | The test protocol (`SHOOT.md`), the manifest, the seal and the eval runner. Footage stays local (`footage/`, `sealed/`). |
 | `docs/refs/`, the brief, `PROJECT_LOG.md`, `scratch/` | Local only, never in git. Check a claim against its source before it carries a decision. |
 
