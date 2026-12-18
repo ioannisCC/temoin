@@ -6,7 +6,8 @@
 
 <p align="center">
   <a href="https://temoin.dev">Live site</a> &nbsp;
-  <a href="https://temoin.dev/llms.txt">llms.txt</a>
+  <a href="https://temoin.dev/llms.txt">llms.txt</a> &nbsp;
+  <a href="launch/temoin-launch.mp4">The launch film</a>
 </p>
 
 Agents now pay people for work in the physical world. Témoin is the witness. The agent opens a task, the worker films
