@@ -23,7 +23,6 @@
   "headline": {
     "figure": "22 of 22",
     "line": "Latest run on 22 test clips: every real take confirmed, every fake caught, 0 false confirms.",
-    "note": "Real stock footage, with the spoken code and the sounds added using ElevenLabs. Every run is in the repo.",
     "runs": [
       "eval/results/tune-20261218T032749Z.json (xhigh, 14/14, 0 FC)",
       "eval/results/sealed-20261218T032639Z.json (xhigh, 8/8, 0 FC)"
