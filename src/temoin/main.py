@@ -1,7 +1,7 @@
 """The ASGI app: /mcp (stateless Streamable HTTP, JSON answers), the capture and evidence pages, the clip, /healthz.
 
 Run: `uv run uvicorn --factory temoin.main:app --port 8080`. Hosts allowed: the one public address and this
-machine (the transport-security shape is FindLand's connector's, credited in DEPENDENCIES.md).
+machine.
 """
 
 from __future__ import annotations

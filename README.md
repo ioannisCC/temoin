@@ -54,7 +54,7 @@ checked against those words, so a vague task lets the wrong object or place pass
 Tools: `create_task(description, window_minutes, worker)`, `get_verdict(task_id, wait)` and `get_track_record(worker)`.
 `worker` is your own private id for the person (a UUID is ideal): Témoin keeps their record under its hash, never the id.
 
-Témoin gives 60 free checks a day while we launch. For more, send your own OpenAI key in the `X-OpenAI-Key` header:
+Témoin gives 20 free checks a day on launch day. For more, send your own OpenAI key in the `X-OpenAI-Key` header:
 it is held in memory only until your clip is checked, and never stored.
 
 ## Run it yourself
@@ -70,9 +70,9 @@ Deploys as one container (`Dockerfile`) with a volume for the clips and the SQLi
 
 ## What is tested, honestly
 
-The test set is stock footage with the code spoken by a synthetic voice and the action's sound placed by hand
-(`eval/SHOOT.md`, the protocol; `eval/manifest.json`, the labels). Eight clips were sealed before any result was seen
-and run once. Treat the numbers as a pipeline test, not a field result. Payments, worker accounts, live video and
+The test set is real stock footage with the code and the action's sound added using ElevenLabs (`eval/SHOOT.md`, the
+protocol; `eval/manifest.json`, the labels). Latest run at production settings: 22 of 22 right, 0 false confirms.
+Every run is in `eval/results/` and every change to the set is logged in `eval/sealed.txt`. Treat the numbers as a pipeline test, not a field result. Payments, worker accounts, live video and
 more than three task types are designed, not built.
 
 ## Layout

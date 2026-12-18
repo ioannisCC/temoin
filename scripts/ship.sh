@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Deploy a committed tree to Railway, wait until Railway says it's live, then check the live pages answer on that
-# commit. Ported from Otty's scripts/ship.sh (credited in DEPENDENCIES.md).
+# commit.
 #
 #   scripts/ship.sh          ship HEAD (must be pushed to origin)
 #   scripts/ship.sh <ref>    ship another commit

@@ -31,7 +31,7 @@ class Settings:
     verify_timeout_s: float = 240.0
     max_reads: int = 10
     max_input_tokens: int = 200_000  # xhigh reads more: one tuning clip used 136k
-    daily_checks: int = 60  # checks a day on the house key; a caller who sends their own key is not counted
+    daily_checks: int = 20  # checks a day on the house key (0 = none); a caller who sends their own key is not counted
     open_per_caller: int = 50  # open tasks one address may hold at once; ChatGPT and Claude users share a few addresses
     reasoning: str = "xhigh"  # owner, 18 Dec: tune 13/14 at xhigh vs 12/14 at medium, both 0 false confirms; ~4x tokens
     openai_api_key: str | None = field(default=None, repr=False)
@@ -116,7 +116,7 @@ def from_env(env: dict[str, str] | None = None) -> Settings:
             _number(_read(e, "TEMOIN_MAX_INPUT_TOKENS", src), "TEMOIN_MAX_INPUT_TOKENS", 200_000, 5_000, 1_000_000)
         ),
         reasoning=reasoning,
-        daily_checks=int(_number(_read(e, "TEMOIN_DAILY_CHECKS", src), "TEMOIN_DAILY_CHECKS", 60, 1, 100_000)),
+        daily_checks=int(_number(_read(e, "TEMOIN_DAILY_CHECKS", src), "TEMOIN_DAILY_CHECKS", 20, 0, 100_000)),
         open_per_caller=int(_number(_read(e, "TEMOIN_OPEN_PER_CALLER", src), "TEMOIN_OPEN_PER_CALLER", 50, 1, 10_000)),
         openai_api_key=_read(e, "OPENAI_API_KEY", src),
         commit=(e.get("RAILWAY_GIT_COMMIT_SHA") or _commit_file())[:7] or None,

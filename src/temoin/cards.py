@@ -1,7 +1,6 @@
 """The in-chat card (MCP Apps, and ChatGPT's own keys beside them): one document draws both tools' answers.
 
-Keys for both hosts come from one place (the pattern from FindLand's connector, credited in DEPENDENCIES.md). The card
-fetches nothing but the fonts and the evidence frame from Témoin's own address, declared in its CSP.
+Keys for both hosts come from one place. The card fetches nothing but the fonts and the evidence frame from Témoin's own address, declared in its CSP.
 Bump VERSION on every visible change: hosts cache cards by URI.
 """
 

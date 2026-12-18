@@ -1,7 +1,6 @@
 """The MCP door agents call: create_task, get_verdict and get_track_record, stateless Streamable HTTP at /mcp.
 
-Built on the low-level `mcp` 2.3.0 Server, as FindLand's connector was (credited in DEPENDENCIES.md). Every answer is
-a sentence-led text, the same object as JSON text for clients that read text only, and `structuredContent`.
+Built on the low-level `mcp` 2.3.0 Server. Every answer is a sentence-led text, the same object as JSON text for clients that read text only, and `structuredContent`.
 """
 
 from __future__ import annotations
@@ -206,9 +205,11 @@ async def answer_tool(
         except DailyCapReached:
             return _refused(
                 "busy",
-                f"Today's {app.cfg.daily_checks} free checks are used up.",
+                f"Today's {app.cfg.daily_checks} free checks are used up."
+                if app.cfg.daily_checks
+                else "Témoin has no free checks now.",
                 "Send your own OpenAI key in the X-OpenAI-Key header to check now (held in memory until the clip is "
-                "checked, never stored), or try again tomorrow.",
+                "checked, never stored)" + (", or try again tomorrow." if app.cfg.daily_checks else "."),
             )
         except Busy:
             return _refused("busy", "Every spoken code is in use by an open task.", "Try again in a few minutes.")

@@ -278,7 +278,7 @@ def page(app: Temoin) -> str:
     <div class="connect-text">
       <h2 id="connect-h">Connect your agent</h2>
       <p>An MCP server. No account. {works}</p>
-      <p>{e(str(app.cfg.daily_checks))} free checks a day while we launch. For more, send your own OpenAI key in the X-OpenAI-Key header: it is held in memory until the clip is checked, never stored.</p>
+      <p>{free_line(app.cfg.daily_checks)}</p>
       <ol class="plain numbered"><li>Add a custom MCP server</li><li>Paste the endpoint, no auth</li><li>Ask your agent to hire someone and check before paying</li></ol>
     </div>
     <div class="endpoint">
@@ -304,6 +304,14 @@ def page(app: Temoin) -> str:
   <a href="/" class="home-link">{wordmark("foot", small=True)}</a>
   <span class="footer-links"><a href="/llms.txt">llms.txt</a><a href="{repo}">GitHub</a><span>Built with GPT-6.3 Astra</span></span>
 </footer>"""
+
+
+def free_line(n: int) -> str:
+    """The connect panel's line on free checks: the house key's daily allowance, or none."""
+    own = "send your own OpenAI key in the X-OpenAI-Key header: it is held in memory until the clip is checked, never stored."
+    if n <= 0:
+        return f"To check a clip, {own}"
+    return f"{n} free checks a day while we launch. For more, {own}"
 
 
 def seo_head(base: str) -> str:

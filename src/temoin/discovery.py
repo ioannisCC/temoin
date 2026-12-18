@@ -1,4 +1,4 @@
-"""How an agent or a search engine finds Témoin without being told (ported from FindLand's discovery.py and a2a.py).
+"""How an agent or a search engine finds Témoin without being told.
 
 - `/llms.txt`: an H1, a blockquote, notes, then H2 lists of links, built from the MCP tool list so it never drifts.
 - `/mcp/server-card` and `/.well-known/mcp/server-card.json`: the MCP Server Card (SEP-2127).

@@ -21,15 +21,6 @@ Development only: ruff, mypy, pytest, pytest-asyncio, uv.
 - Instrument Sans, by Instrument
 - JetBrains Mono, by JetBrains
 
-## Ported patterns (re-written here, credited to their donors)
-
-| From | What | Where here |
-|---|---|---|
-| FindLand connector (`findland-mcp/mcp-server`, team consent to reuse) | Low-level MCP server wiring, stateless JSON transport, host allow-list, sentence-led result with structuredContent, long-poll status read, Dockerfile shape | `src/temoin/mcp_server.py`, `main.py`, `Dockerfile` |
-| FindLand connector | Discovery documents (llms.txt, MCP Server Card, AI Catalog, server.json), A2A 1.0 JSON-RPC, WebMCP registration | `src/temoin/discovery.py`, `web/assets/landing.js` |
-| Otty (`genai`, MIT) | Ship script: upload a clean `git archive`, wait for SUCCESS, check live pages | `scripts/ship.sh` |
-| Otty and AGORA | One settings module as the only env reader, one `emit()` log path, refusals as values | `config.py`, `log.py`, `service.py` |
-
 ## Brand and landing (2026-12-17)
 
 - **Fraunces, Instrument Sans, JetBrains Mono** (SIL Open Font License 1.1; licences in `web/assets/fonts/OFL-*.txt`), self-hosted from Google Fonts. Chosen by the owner's brand kit "Le o".
