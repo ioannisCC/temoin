@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import html
 import secrets
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
@@ -36,7 +37,14 @@ def e(s: object) -> str:
     return html.escape(str(s), quote=True)
 
 
-REFUSAL_STATUS: Final[dict[str, int]] = {"not_found": 404, "expired": 410, "has_clip": 409, "too_large": 413, "busy": 429}
+REFUSAL_STATUS: Final[dict[str, int]] = {
+    "not_found": 404,
+    "expired": 410,
+    "has_clip": 409,
+    "too_large": 413,
+    "busy": 429,
+    "crowded": 503,
+}
 
 
 def shell(
@@ -224,9 +232,20 @@ def routes(app: Temoin) -> list[BaseRoute]:
                 return shell("Témoin", body, page="capture", status=status)
             return JSONResponse({"ok": False, "refusal": code, "text": UPLOAD_TEXT[code]}, status_code=status)
 
-        early = await app.may_upload(task_id, token)  # the link, the task's state and today's cap, before any byte
+        # The link, the task's state and today's cap, then the task is claimed: all before any byte is read
+        early = await app.begin_upload(task_id, token)
         if early:
             return refuse(early)
+        try:
+            return await receive(request, task_id, token, limit, refuse)
+        finally:
+            app.end_upload(task_id)
+
+    async def receive(
+        request: Request, task_id: str, token: str, limit: int, refuse: Callable[[UploadRefusal], Response]
+    ) -> Response:
+        ctype = request.headers.get("content-type", "")
+        form_post = ctype.startswith("multipart/form-data")
         declared = request.headers.get("content-length", "")
         if declared.isdigit() and int(declared) > limit + 64 * 1024:
             return refuse("too_large")
@@ -254,7 +273,7 @@ def routes(app: Temoin) -> list[BaseRoute]:
                             return refuse("too_large")
                         f.write(chunk)
             emit("clip.upload", {"task_id": task_id, "bytes": size, "content_type": ctype[:40]})
-            refused = await app.receive_clip(task_id, token, tmp)
+            refused = await app.receive_clip(task_id, token, tmp, claimed=True)
         finally:
             tmp.unlink(missing_ok=True)
         if refused:

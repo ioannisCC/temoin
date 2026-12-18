@@ -127,7 +127,7 @@ def ask_of(message: Any) -> tuple[str, dict[str, Any]]:
         if isinstance(data, dict) and "skill" in data:
             args = dict(data)
             skill = args.pop("skill")
-            if skill not in SKILLS:
+            if not isinstance(skill, str) or skill not in SKILLS:
                 raise _Error(INVALID_PARAMS, f"skill must be one of {', '.join(SKILLS)}")
             return str(skill), args
         if isinstance(part.get("text"), str):
@@ -321,7 +321,7 @@ class Discovery:
                     raise _Error(INVALID_REQUEST, "Request too large")
             try:
                 call = json.loads(raw or b"null")
-            except ValueError:
+            except (ValueError, RecursionError):  # RecursionError: a body nested too deep
                 raise _Error(PARSE_ERROR, "Invalid JSON payload") from None
             if not isinstance(call, dict) or call.get("jsonrpc") != "2.0" or not isinstance(call.get("method"), str):
                 raise _Error(INVALID_REQUEST, "Request payload validation error")

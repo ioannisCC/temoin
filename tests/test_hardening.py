@@ -21,7 +21,9 @@ from pydantic import ValidationError
 
 from temoin import astra, codes, media
 from temoin.astra import Astra
+from temoin.contracts import CreateTaskArgs
 from temoin.fixtures import whole_clip_reads
+from temoin.service import TooManyOpen
 from temoin.verdict import Observation, decide
 from test_roundtrip import call, heard, started
 
@@ -223,3 +225,63 @@ def test_also_hosts_are_allowed() -> None:
     ts = transport_security(cfg.public_url, cfg.also_hosts)
     assert "temoin.dev" in ts.allowed_hosts and "old.up.railway.app" in ts.allowed_hosts
     assert "https://old.up.railway.app" in ts.allowed_origins
+
+
+# -- the Codex launch review (2026-12-18): races past the caps, the read edges, malformed A2A ----------------------------
+
+
+async def test_uploads_at_once_cannot_pass_the_daily_cap_together(tmp_path: Path, clip: Path) -> None:
+    async with started(tmp_path, daily_checks=1) as (c, checker, temoin):
+        tasks = [await call(c, "create_task", {"description": "Close the box lid"}) for _ in range(4)]
+        checker.observation = heard(tasks[0]["code"])
+        sent = await asyncio.gather(
+            *(
+                c.post(
+                    f"/c/{t['task_id']}/clip",
+                    params={"k": parse_qs(urlsplit(t["capture_url"]).query)["k"][0]},
+                    content=clip.read_bytes() + bytes([i]),
+                )  # different bytes: not caught as a reused clip
+                for i, t in enumerate(tasks)
+            )
+        )
+        await temoin.drain()
+        assert sorted(r.status_code for r in sent) == [200, 429, 429, 429]
+        assert await temoin.store.house_clips_today() == 1
+
+
+async def test_creates_at_once_keep_the_open_task_cap_and_distinct_codes(tmp_path: Path) -> None:
+    async with started(tmp_path, open_per_caller=3) as (c, checker, temoin):
+        made = await asyncio.gather(
+            *(temoin.create_task(CreateTaskArgs(description="Press the button"), caller="1.2.3.4") for _ in range(12)),
+            return_exceptions=True,
+        )
+        ok = [m for m in made if not isinstance(m, BaseException)]
+        assert len(ok) == 3 and all(isinstance(m, TooManyOpen) for m in made if isinstance(m, BaseException))
+        many = await asyncio.gather(*(temoin.create_task(CreateTaskArgs(description="Press the button")) for _ in range(60)))
+        assert len({m.code for m in [*ok, *many]}) == 63
+
+
+def test_the_reads_must_reach_both_ends_of_the_clip() -> None:
+    from temoin.contracts import Read
+
+    def with_reads(*spans: tuple[float, float]) -> str | None:
+        reads = [Read(start_s=s, end_s=e, fps=2.0, frames=True, audio=True) for s, e in spans]
+        return decide(obs(), code=CODE, reads=reads, duration_s=8.0, has_audio=True).reason_code
+
+    assert with_reads((1.0, 7.0), (3.6, 5.6)) == "coverage_gap"  # skipped the first and last second
+    assert with_reads((0.0, 7.0), (3.6, 5.6)) == "coverage_gap"
+    assert with_reads((0.0, 8.0), (3.6, 5.6)) is None
+
+
+async def test_a2a_with_a_skill_that_is_not_a_string_is_refused_not_crashed(tmp_path: Path) -> None:
+    async with started(tmp_path) as (c, checker, temoin):
+        msg = {"messageId": "m1", "role": "ROLE_USER", "parts": [{"data": {"skill": []}}]}
+        r = await c.post(
+            "/a2a",
+            json={"jsonrpc": "2.0", "id": 1, "method": "SendMessage", "params": {"message": msg}},
+            headers={"A2A-Version": "1.0"},
+        )
+        assert r.status_code == 200 and r.json()["error"]["code"] == -32602
+        deep = "[" * 100_000 + "]" * 100_000
+        r = await c.post("/a2a", content=deep[:60_000], headers={"A2A-Version": "1.0", "content-type": "application/json"})
+        assert r.json()["error"]["code"] in (-32700, -32600)

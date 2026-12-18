@@ -52,7 +52,7 @@ class Checker(Protocol):
     async def check(self, clip: Path, meta: media.Meta, description: str) -> CheckResult: ...
 
 
-UploadRefusal = Literal["not_found", "expired", "has_clip", "too_large", "unreadable", "too_long", "busy"]
+UploadRefusal = Literal["not_found", "expired", "has_clip", "too_large", "unreadable", "too_long", "busy", "crowded"]
 UPLOAD_TEXT: dict[UploadRefusal, str] = {
     "not_found": "No such task, or the link is not this task's.",
     "expired": "This task's window has closed. Ask for a new link.",
@@ -61,9 +61,11 @@ UPLOAD_TEXT: dict[UploadRefusal, str] = {
     "unreadable": "The file could not be read as a video.",
     "too_long": "The clip is too long. Film just the code and the action.",
     "busy": "Témoin has reached today's limit of checks. Please try again tomorrow.",
+    "crowded": "Témoin is receiving many clips right now. Send it again in a minute; the link still works.",
 }
 RECENT: Final = 10  # tasks a track record lists one by one
 ENCODES_AT_ONCE: Final = 2  # ffmpeg is CPU-bound; more at once only slows each down
+UPLOADS_AT_ONCE: Final = 8  # bodies being received at once, all tasks together: bounds the disk a burst can fill
 CHECKS_AT_ONCE: Final = 4  # live checks in flight; the rest wait their turn inside their own deadline
 KEY_LOST: Final = "your key was not kept across a restart; create a new task"
 
@@ -120,6 +122,9 @@ class Temoin:
         self._receiving: set[str] = set()  # one process (decision 2026-12-17): an upload claims its task here first
         self._encode = asyncio.Semaphore(ENCODES_AT_ONCE)
         self._check = asyncio.Semaphore(CHECKS_AT_ONCE)
+        # Count-then-write steps run one at a time, so callers racing in at once cannot all pass a cap (Codex, 18 Dec)
+        self._create = asyncio.Lock()  # the open-task cap, the code draw and the insert
+        self._admit = asyncio.Lock()  # the daily cap and attaching the clip
 
     @property
     def mode(self) -> Mode:
@@ -129,6 +134,10 @@ class Temoin:
 
     async def create_task(self, args: CreateTaskArgs, *, caller: str = "", key: str | None = None) -> TaskCreated:
         """key: the caller's own OpenAI key, shape-checked at the edge. Without one, the task is checked on the house key."""
+        async with self._create:
+            return await self._create_task(args, caller=caller, key=key)
+
+    async def _create_task(self, args: CreateTaskArgs, *, caller: str, key: str | None) -> TaskCreated:
         if key is None and await self.store.house_clips_today() >= self.cfg.daily_checks:
             raise DailyCapReached
         if caller and await self.store.open_by(caller) >= self.cfg.open_per_caller:
@@ -208,12 +217,12 @@ class Temoin:
             return None
         return row
 
-    async def may_upload(self, task_id: str, token: str) -> UploadRefusal | None:
-        """The checks that need no bytes: run before an upload is read at all."""
+    async def may_upload(self, task_id: str, token: str, *, claimed: bool = False) -> UploadRefusal | None:
+        """The checks that need no bytes: run before an upload is read at all. claimed: this upload holds the task."""
         row = await self.token_ok(task_id, token)
         if row is None:
             return "not_found"
-        if row.status != "awaiting_clip" or row.clip_path or task_id in self._receiving:
+        if row.status != "awaiting_clip" or row.clip_path or (task_id in self._receiving and not claimed):
             return "has_clip"
         if _expired(row):
             return "expired"
@@ -223,13 +232,32 @@ class Temoin:
 
     # -- the clip ----------------------------------------------------------------------------------------------------
 
-    async def receive_clip(self, task_id: str, token: str, upload: Path) -> UploadRefusal | None:
-        """Normalise and attach the task's one clip, then start the check. None means accepted."""
+    async def begin_upload(self, task_id: str, token: str) -> UploadRefusal | None:
+        """Claim the task before any byte is read: one upload per task, and at most UPLOADS_AT_ONCE in all.
+        Pair every None with end_upload()."""
         refused = await self.may_upload(task_id, token)
+        if refused:
+            return refused
+        if task_id in self._receiving:  # checked and claimed with no await between
+            return "has_clip"
+        if len(self._receiving) >= UPLOADS_AT_ONCE:
+            return "crowded"
+        self._receiving.add(task_id)
+        return None
+
+    def end_upload(self, task_id: str) -> None:
+        self._receiving.discard(task_id)
+
+    async def receive_clip(self, task_id: str, token: str, upload: Path, *, claimed: bool = False) -> UploadRefusal | None:
+        """Normalise and attach the task's one clip, then start the check. None means accepted.
+        claimed: the caller already holds the task through begin_upload()."""
+        refused = await self.may_upload(task_id, token, claimed=claimed)
         if refused:
             return refused
         if upload.stat().st_size > self.cfg.max_clip_mb * 1024 * 1024:
             return "too_large"
+        if claimed:
+            return await self._receive(task_id, upload)
         if task_id in self._receiving:  # checked and claimed with no await between: one upload per task at a time
             return "has_clip"
         self._receiving.add(task_id)  # claimed: a second upload for this task is refused until this one ends
@@ -260,9 +288,14 @@ class Temoin:
             emit("clip.unreadable", {"task_id": task_id, "error": str(e)[:120]})
             return "unreadable"
         reused = await self.store.clip_with_sha(sha)
-        attached = await self.store.attach_clip(
-            task_id, clip_path=str(dst), sha256=sha, duration_s=meta.duration_s, received_at=received
-        )
+        async with self._admit:  # the last look at today's cap and the attach, one upload at a time
+            row = await self.store.get(task_id)
+            if row is not None and not row.own_key and await self.store.house_clips_today() >= self.cfg.daily_checks:
+                dst.unlink(missing_ok=True)
+                return "busy"
+            attached = await self.store.attach_clip(
+                task_id, clip_path=str(dst), sha256=sha, duration_s=meta.duration_s, received_at=received
+            )
         if not attached:
             dst.unlink(missing_ok=True)
             return "has_clip"

@@ -16,7 +16,8 @@ from temoin.contracts import CHECK_LABEL, REASON_TEXT, Check, CheckName, Read, R
 
 SYNC_TOLERANCE_S: Final = 0.6  # seen and heard further apart than this are two different moments
 MIN_FPS: Final = 1.0  # the coverage guard: every second of the clip read at 1 fps or more
-MAX_GAP_S: Final = 1.0  # largest unread stretch the guard forgives (frame spacing at 1 fps)
+MAX_GAP_S: Final = 1.0  # largest unread stretch the guard forgives between reads (frame spacing at 1 fps)
+EDGE_S: Final = 0.3  # the reads must start this close to 0 and end this close to the clip's end (Codex, 18 Dec)
 
 
 class Observation(BaseModel):
@@ -56,12 +57,14 @@ def _counts(r: Read, frames: bool) -> bool:
 
 def _covered(reads: list[Read], duration_s: float, *, frames: bool) -> bool:
     spans = sorted((max(0.0, r.start_s), min(duration_s, r.end_s)) for r in reads if _counts(r, frames))
+    if not spans or spans[0][0] > EDGE_S:
+        return False
     reach = 0.0
     for start, end in spans:
         if start > reach + MAX_GAP_S:
             return False
         reach = max(reach, end)
-    return reach >= duration_s - MAX_GAP_S
+    return reach >= duration_s - EDGE_S
 
 
 def _read_at(reads: list[Read], t: float | None, *, frames: bool) -> bool:
