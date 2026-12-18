@@ -5,8 +5,8 @@
 <p align="center"><b>Checks real-world work happened before your agent pays.</b></p>
 
 <p align="center">
-  <a href="https://temoin-production.up.railway.app">Live site</a> &nbsp;
-  <a href="https://temoin-production.up.railway.app/llms.txt">llms.txt</a> &nbsp;
+  <a href="https://temoin.dev">Live site</a> &nbsp;
+  <a href="https://temoin.dev/llms.txt">llms.txt</a> &nbsp;
   <a href="docs/demo.md">The demo</a>
 </p>
 
@@ -45,7 +45,7 @@ checked against those words, so a vague task lets the wrong object or place pass
 
 | Surface | Address |
 |---|---|
-| MCP (Streamable HTTP, no auth) | `https://temoin-production.up.railway.app/mcp` |
+| MCP (Streamable HTTP, no auth) | `https://temoin.dev/mcp` |
 | A2A 1.0 (JSON-RPC) | `/a2a`, card at `/.well-known/agent-card.json` |
 | MCP Server Card | `/mcp/server-card` |
 | WebMCP | registered on the home page for browser agents |

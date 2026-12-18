@@ -30,11 +30,12 @@ LOCAL: Final = ("localhost", "127.0.0.1", "0.0.0.0")  # noqa: S104  Host header 
 RAILWAY_HEALTH: Final = "healthcheck.railway.app"
 
 
-def transport_security(public_url: str) -> TransportSecuritySettings:
+def transport_security(public_url: str, also: tuple[str, ...] = ()) -> TransportSecuritySettings:
     url = urlsplit(public_url)
-    names = [n for n in (url.hostname, *LOCAL, RAILWAY_HEALTH) if n]
+    names = [n for n in (url.hostname, *also, *LOCAL, RAILWAY_HEALTH) if n]
     hosts = [url.netloc, *(h for n in names for h in (n, f"{n}:*"))]
     origins = [f"{url.scheme}://{url.netloc}", *(o for n in LOCAL for o in (f"http://{n}", f"http://{n}:*"))]
+    origins += [f"https://{h}" for h in also]
     origins += ["https://chatgpt.com", "https://chat.openai.com", "https://claude.ai"]
     return TransportSecuritySettings(
         enable_dns_rebinding_protection=True,
@@ -73,7 +74,7 @@ def app(
         streamable_http_path="/mcp",
         stateless_http=True,
         json_response=True,
-        transport_security=transport_security(cfg.public_url),
+        transport_security=transport_security(cfg.public_url, cfg.also_hosts),
         host="0.0.0.0",  # noqa: S104  the container's port; Railway's proxy is the only way in
     )
 

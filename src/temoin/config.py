@@ -23,6 +23,7 @@ class ConfigError(ValueError):
 @dataclass(frozen=True)
 class Settings:
     public_url: str = "http://localhost:8080"
+    also_hosts: tuple[str, ...] = ()  # other names this server answers to, e.g. the old Railway address
     data_dir: Path = Path("data")
     model: str = MODELS[0]
     fixture: bool = False
@@ -45,6 +46,7 @@ class Settings:
     def public_view(self) -> dict[str, object]:
         return {
             "public_url": self.public_url,
+            "also_hosts": list(self.also_hosts),
             "data_dir": str(self.data_dir),
             "model": self.model,
             "fixture": self.fixture,
@@ -103,8 +105,12 @@ def from_env(env: dict[str, str] | None = None) -> Settings:
     if reasoning not in ("low", "medium", "high", "xhigh"):
         raise ConfigError("TEMOIN_REASONING must be low, medium, high or xhigh")
     fixture_raw = _read(e, "TEMOIN_FIXTURE", src)
+    also = tuple(h.strip().lower() for h in (_read(e, "TEMOIN_ALSO_HOSTS", src) or "").split(",") if h.strip())
+    if any("/" in h or ":" in h for h in also):
+        raise ConfigError("TEMOIN_ALSO_HOSTS takes bare host names, comma-separated")
     return Settings(
         public_url=public_url,
+        also_hosts=also,
         data_dir=Path(_read(e, "TEMOIN_DATA_DIR", src) or "data"),
         model=model,
         fixture=fixture_raw == "1",  # fixture only when asked for exactly; anything else is live

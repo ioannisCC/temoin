@@ -7,7 +7,7 @@ second the parcel lands, and catches a staged fake and a replayed clip, each wit
 
 | Role | Who | Tested or scripted |
 |---|---|---|
-| The agent | ChatGPT in developer mode, connected to `https://temoin-production.up.railway.app/mcp` | live, unscripted prompt |
+| The agent | ChatGPT in developer mode, connected to `https://temoin.dev/mcp` | live, unscripted prompt |
 | The worker | the owner, on his phone, on the capture page | live |
 | The checker | GPT-6.3 Astra, client-mode reads, verdict decided in code | live |
 | The task | "Drop the parcel in the bin" | the same physical parcel and bin in every take |

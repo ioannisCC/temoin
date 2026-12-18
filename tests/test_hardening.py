@@ -212,3 +212,14 @@ async def test_one_caller_cannot_hold_every_code(tmp_path: Path) -> None:
         assert bodies[2]["result"]["message"]["parts"][1]["data"]["refusal"] == "too_many_open"
         other = (await c.post("/a2a", headers={**a2a, "x-real-ip": "198.51.100.4"}, json=ask)).json()
         assert other["result"]["message"]["parts"][1]["data"]["ok"] is True
+
+
+def test_also_hosts_are_allowed() -> None:
+    from temoin.config import from_env
+    from temoin.main import transport_security
+
+    cfg = from_env({"TEMOIN_PUBLIC_URL": "https://temoin.dev", "TEMOIN_ALSO_HOSTS": "old.up.railway.app, temoin.dev"})
+    assert cfg.also_hosts == ("old.up.railway.app", "temoin.dev")
+    ts = transport_security(cfg.public_url, cfg.also_hosts)
+    assert "temoin.dev" in ts.allowed_hosts and "old.up.railway.app" in ts.allowed_hosts
+    assert "https://old.up.railway.app" in ts.allowed_origins
