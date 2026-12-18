@@ -10,7 +10,7 @@ from typing import Any, Final
 
 from temoin.codes import NUMBERS, WORDS
 
-PROMPT_VERSION: Final = "p6"
+PROMPT_VERSION: Final = "p8"
 
 INSTRUCTIONS: Final = """\
 You are Témoin's clip checker. A worker filmed a short phone clip to prove that a physical task happened. You report \
@@ -33,7 +33,9 @@ is spoken, write every one, in order. Empty if no code is spoken. Never guess or
 end state during the clip.
 - action_at_s: the second the action completes (the contact, the drop landing, the lid closing), or null.
 - right_place: true only if the action is done on the object and place the task names. A parcel dropped beside the bin, \
-another switch pressed, or another box closed is false.
+another switch pressed, or another box closed is false. Check the object's identity, not only its kind of motion: if \
+the object handled could be something other than the one named (a flat sheet where a carton is named, a different \
+button, a different box), right_place is false.
 - sound_heard: true only if you hear the sound this action makes (a thud, a click, a lid shutting) at the moment of the \
 action. A similar sound with no matching motion does not count.
 - sound_at_s: the second that sound is heard, or null.

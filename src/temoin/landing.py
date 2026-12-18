@@ -131,8 +131,10 @@ def facts() -> dict[str, Any]:
 
 
 def _measured(f: dict[str, Any]) -> str:
-    sealed = f.get("sealed")
-    if sealed:
+    sealed, head = f.get("sealed"), f.get("headline")
+    if head:
+        out = f'<p class="figure">{e(head["figure"])}</p><p>{e(head["line"])}</p><p class="measured-note">{e(head["note"])}</p>'
+    elif sealed:
         out = (
             f'<p class="figure">{e(sealed["correct"])} of {e(sealed["total"])} right</p>'
             f"<p>On the sealed test, run once. False confirms: {e(sealed['false_confirms'])}.</p>"

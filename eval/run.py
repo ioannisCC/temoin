@@ -37,12 +37,23 @@ def find(folder: Path, stem: str) -> Path | None:
     return found[0] if found else None
 
 
+# Sealed C1 and C8 (a replay of C1) were prepared at the same moment into one cache file and Astra got a corrupt
+# video in both sealed runs (found 2026-12-18 04:34): one lock per prepared file, written whole then renamed.
+_PREPARING: dict[Path, asyncio.Lock] = {}
+
+
 async def one(row: dict[str, str], src: Path, astra: Astra, cache: Path, gate: asyncio.Semaphore) -> dict[str, Any]:
     async with gate:
         started = time.monotonic()
         digest = hashlib.sha256(src.read_bytes()).hexdigest()[:16]  # keyed by content: a rebuilt clip is never served stale
         norm = cache / f"{row['file']}-{digest}.mp4"
-        meta = await media.probe(norm) if norm.exists() else await media.normalise(src, norm)
+        async with _PREPARING.setdefault(norm, asyncio.Lock()):  # a replay shares its source's file: prepare it once
+            if norm.exists():
+                meta = await media.probe(norm)
+            else:
+                tmp = norm.with_name(norm.stem + ".part.mp4")
+                meta = await media.normalise(src, tmp)
+                tmp.replace(norm)  # whole or absent: two runs never write one file at once
         result = await astra.check(norm, meta, row["task"])
         d = decide(result.observation, code=row["code"], reads=result.reads, duration_s=meta.duration_s, has_audio=meta.has_audio)
         want = "confirmed" if row["kind"] == "genuine" else "unverified"

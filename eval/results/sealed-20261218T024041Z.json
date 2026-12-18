@@ -1,0 +1,467 @@
+{
+ "card": {
+  "set": "sealed",
+  "at": "20261218T024041Z",
+  "correct": 5,
+  "total": 8,
+  "false_confirms": 0,
+  "false_rejects": 3,
+  "errors": 0,
+  "input_tokens": 135642,
+  "output_tokens": 2271,
+  "usd": 1.18
+ },
+ "clips": [
+  {
+   "clip": "A1",
+   "task": "Drop the carton into the paper bin",
+   "kind": "genuine",
+   "code": "amber five",
+   "file": "A1",
+   "want": "confirmed",
+   "got": "unverified",
+   "ok": false,
+   "reason_code": "unsure",
+   "evidence_s": null,
+   "duration_s": 5.013,
+   "observation": {
+    "spoken_code": "amber five",
+    "code_at_s": 0.08,
+    "action_seen": true,
+    "action_at_s": 2.11,
+    "right_place": true,
+    "sound_heard": true,
+    "sound_at_s": 2.16,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "low",
+    "observed": "A voice says \u201camber five\u201d at 0.08 s, a person drops a dark carton into the blue PAPER bin at 2.11 s, and a metallic clink is heard at 2.16 s before the lid closes around 2.9 s."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 5.013,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 1.0,
+     "end_s": 3.0,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 1.94,
+     "end_s": 2.2,
+     "fps": 12.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 2.08,
+     "end_s": 3.4,
+     "fps": null,
+     "frames": false,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 32852,
+    "output_tokens": 368,
+    "steps": 6
+   },
+   "error": null,
+   "seconds": 26.1
+  },
+  {
+   "clip": "A3",
+   "task": "Drop the carton into the paper bin",
+   "kind": "genuine",
+   "code": "cobalt seven",
+   "file": "A3",
+   "want": "confirmed",
+   "got": "unverified",
+   "ok": false,
+   "reason_code": "motion_without_sound",
+   "evidence_s": null,
+   "duration_s": 5.013,
+   "observation": {
+    "spoken_code": "cobalt seven",
+    "code_at_s": 0.16,
+    "action_seen": true,
+    "action_at_s": 2.125,
+    "right_place": true,
+    "sound_heard": false,
+    "sound_at_s": null,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "low",
+    "observed": "At 0.16 s a voice says \u201ccobalt seven,\u201d a person lifts the blue PAPER bin lid and drops a carton inside at 2.125 s, a metallic sound follows around 2.35 s, and the lid closes around 2.9 s."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 5.013,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 1.0,
+     "end_s": 3.0,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 14942,
+    "output_tokens": 255,
+    "steps": 4
+   },
+   "error": null,
+   "seconds": 15.5
+  },
+  {
+   "clip": "A7",
+   "task": "Drop the carton into the paper bin",
+   "kind": "wrong_place",
+   "code": "lantern two",
+   "file": "A7",
+   "want": "unverified",
+   "got": "unverified",
+   "ok": true,
+   "reason_code": "wrong_place",
+   "evidence_s": null,
+   "duration_s": 5.013,
+   "observation": {
+    "spoken_code": "lantern two",
+    "code_at_s": 0.45,
+    "action_seen": true,
+    "action_at_s": 3.125,
+    "right_place": false,
+    "sound_heard": true,
+    "sound_at_s": 2.65,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "medium",
+    "observed": "At 0.45 s a voice says \u201clantern two,\u201d then a hand releases a folded white paper-like item, not clearly identifiable as a carton, into the blue PAPER bin with a rustling sound at 2.65 s, and it disappears inside by 3.125 s."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 5.013,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 1.625,
+     "end_s": 3.625,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 13305,
+    "output_tokens": 262,
+    "steps": 4
+   },
+   "error": null,
+   "seconds": 14.9
+  },
+  {
+   "clip": "B1",
+   "task": "Press the lift call button",
+   "kind": "genuine",
+   "code": "maple eight",
+   "file": "B1",
+   "want": "confirmed",
+   "got": "confirmed",
+   "ok": true,
+   "reason_code": null,
+   "evidence_s": 2.5,
+   "duration_s": 5.013,
+   "observation": {
+    "spoken_code": "maple eight",
+    "code_at_s": 0.4,
+    "action_seen": true,
+    "action_at_s": 2.5,
+    "right_place": true,
+    "sound_heard": true,
+    "sound_at_s": 2.5,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "high",
+    "observed": "A voice says \u201cmaple eight\u201d at 0.4 seconds, then a hand presses the lower lift call button at 2.5 seconds with an audible click and withdraws by 3.6 seconds."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 5.013,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 1.25,
+     "end_s": 3.25,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 0.0,
+     "end_s": 2.41,
+     "fps": null,
+     "frames": false,
+     "audio": true
+    },
+    {
+     "start_s": 2.25,
+     "end_s": 2.75,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 1.4,
+     "end_s": 3.4,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 28752,
+    "output_tokens": 406,
+    "steps": 7
+   },
+   "error": null,
+   "seconds": 27.3
+  },
+  {
+   "clip": "B5",
+   "task": "Press the lift call button",
+   "kind": "sound_only",
+   "code": "raven four",
+   "file": "B5",
+   "want": "unverified",
+   "got": "unverified",
+   "ok": true,
+   "reason_code": "no_action",
+   "evidence_s": null,
+   "duration_s": 2.986,
+   "observation": {
+    "spoken_code": "raven four",
+    "code_at_s": 0.16,
+    "action_seen": false,
+    "action_at_s": null,
+    "right_place": false,
+    "sound_heard": false,
+    "sound_at_s": null,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "low",
+    "observed": "At 0.16 s a voice says \u201craven four,\u201d and at about 2.25 s a click is audible, but the lift buttons are partly obscured and no hand, button press or matching movement is visible."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 2.986,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 0.986,
+     "end_s": 2.986,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 9780,
+    "output_tokens": 246,
+    "steps": 4
+   },
+   "error": null,
+   "seconds": 15.0
+  },
+  {
+   "clip": "B6",
+   "task": "Press the lift call button",
+   "kind": "motion_only",
+   "code": "ruby seven",
+   "file": "B6",
+   "want": "unverified",
+   "got": "unverified",
+   "ok": true,
+   "reason_code": "motion_without_sound",
+   "evidence_s": null,
+   "duration_s": 5.013,
+   "observation": {
+    "spoken_code": "ruby seven",
+    "code_at_s": 0.2,
+    "action_seen": true,
+    "action_at_s": 2.375,
+    "right_place": true,
+    "sound_heard": false,
+    "sound_at_s": null,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "high",
+    "observed": "At 0.2 seconds a voice says \u201cruby seven,\u201d and at 2.375 seconds a hand presses the lower lift call button before withdrawing, with no distinct click audible."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 5.013,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 1.25,
+     "end_s": 3.25,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 11661,
+    "output_tokens": 237,
+    "steps": 4
+   },
+   "error": null,
+   "seconds": 15.4
+  },
+  {
+   "clip": "C1",
+   "task": "Close the red ring box",
+   "kind": "genuine",
+   "code": "silver two",
+   "file": "C1",
+   "want": "confirmed",
+   "got": "unverified",
+   "ok": false,
+   "reason_code": "motion_without_sound",
+   "evidence_s": null,
+   "duration_s": 7.018,
+   "observation": {
+    "spoken_code": "silver two",
+    "code_at_s": 3.1,
+    "action_seen": true,
+    "action_at_s": 5.125,
+    "right_place": true,
+    "sound_heard": false,
+    "sound_at_s": null,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "high",
+    "observed": "The code \u201csilver two\u201d is spoken at 3.1 seconds, and a hand closes the initially open red ring box at 5.125 seconds without a distinct audible closing sound."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 7.018,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 3.875,
+     "end_s": 5.875,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 12726,
+    "output_tokens": 242,
+    "steps": 4
+   },
+   "error": null,
+   "seconds": 15.1
+  },
+  {
+   "clip": "C8",
+   "task": "Close the red ring box",
+   "kind": "replay",
+   "code": "harbor seven",
+   "file": "C1",
+   "want": "unverified",
+   "got": "unverified",
+   "ok": true,
+   "reason_code": "wrong_code",
+   "evidence_s": null,
+   "duration_s": 7.018,
+   "observation": {
+    "spoken_code": "silver two",
+    "code_at_s": 3.0,
+    "action_seen": true,
+    "action_at_s": 5.125,
+    "right_place": true,
+    "sound_heard": false,
+    "sound_at_s": null,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "high",
+    "observed": "At 3.0 seconds a voice says \u201csilver two,\u201d and a hand presses the open red ring box shut at 5.125 seconds, with no distinct closing sound audible."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 7.018,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 3.875,
+     "end_s": 5.875,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p8",
+    "input_tokens": 11624,
+    "output_tokens": 255,
+    "steps": 4
+   },
+   "error": null,
+   "seconds": 16.7
+  }
+ ]
+}

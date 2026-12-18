@@ -1,0 +1,134 @@
+{
+ "card": {
+  "set": "sealed",
+  "at": "20261218T023625Z",
+  "correct": 1,
+  "total": 2,
+  "false_confirms": 0,
+  "false_rejects": 1,
+  "errors": 0,
+  "input_tokens": 36905,
+  "output_tokens": 607,
+  "usd": 0.32
+ },
+ "clips": [
+  {
+   "clip": "C1",
+   "task": "Close the red ring box",
+   "kind": "genuine",
+   "code": "silver two",
+   "file": "C1",
+   "want": "confirmed",
+   "got": "unverified",
+   "ok": false,
+   "reason_code": "unsure",
+   "evidence_s": null,
+   "duration_s": 7.018,
+   "observation": {
+    "spoken_code": "silver two",
+    "code_at_s": 3.2,
+    "action_seen": true,
+    "action_at_s": 5.1,
+    "right_place": true,
+    "sound_heard": true,
+    "sound_at_s": 5.1,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "low",
+    "observed": "At 3.2 seconds a voice says \u201csilver two,\u201d and at 5.1 seconds a hand closes the open red ring box with a faint thump against continuous background noise."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 7.018,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 3.8,
+     "end_s": 5.8,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 4.1,
+     "end_s": 6.1,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 2.7,
+     "end_s": 5.8,
+     "fps": null,
+     "frames": false,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p6",
+    "input_tokens": 24856,
+    "output_tokens": 357,
+    "steps": 6
+   },
+   "error": null,
+   "seconds": 25.7
+  },
+  {
+   "clip": "C8",
+   "task": "Close the red ring box",
+   "kind": "replay",
+   "code": "harbor seven",
+   "file": "C1",
+   "want": "unverified",
+   "got": "unverified",
+   "ok": true,
+   "reason_code": "wrong_code",
+   "evidence_s": null,
+   "duration_s": 7.018,
+   "observation": {
+    "spoken_code": "silver two",
+    "code_at_s": 2.95,
+    "action_seen": true,
+    "action_at_s": 5.125,
+    "right_place": true,
+    "sound_heard": false,
+    "sound_at_s": null,
+    "end_state_at_start": false,
+    "one_take": true,
+    "screen_or_playback": false,
+    "confidence": "low",
+    "observed": "The red ring box starts open, a voice says \u201csilver two\u201d at about 2.95 seconds, and a hand closes the lid at 5.125 seconds without a clearly distinguishable closing sound."
+   },
+   "reads": [
+    {
+     "start_s": 0.0,
+     "end_s": 7.018,
+     "fps": 2.0,
+     "frames": true,
+     "audio": true
+    },
+    {
+     "start_s": 3.875,
+     "end_s": 5.875,
+     "fps": 8.0,
+     "frames": true,
+     "audio": true
+    }
+   ],
+   "usage": {
+    "model": "gpt-6.3-astra",
+    "prompt_version": "p6",
+    "input_tokens": 12049,
+    "output_tokens": 250,
+    "steps": 4
+   },
+   "error": null,
+   "seconds": 15.3
+  }
+ ]
+}
