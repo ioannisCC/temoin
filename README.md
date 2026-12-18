@@ -71,7 +71,7 @@ Deploys as one container (`Dockerfile`) with a volume for the clips and the SQLi
 
 The test set is real stock footage with the code and the action's sound added using ElevenLabs (`eval/SHOOT.md`, the
 protocol; `eval/manifest.json`, the labels). Latest run at production settings: 22 of 22 right, 0 false confirms.
-Every run is in `eval/results/` and every change to the set is logged in `eval/sealed.txt`. Treat the numbers as a pipeline test, not a field result. Payments, worker accounts, live video and
+Every run is in `eval/results/` and every change to the set is logged in `eval/sealed.txt`. What it does not stop yet, and what comes next: [ROADMAP.md](ROADMAP.md). Treat the numbers as a pipeline test, not a field result. Payments, worker accounts, live video and
 more than three task types are designed, not built.
 
 ## Layout
