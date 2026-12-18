@@ -27,3 +27,12 @@ Development only: ruff, mypy, pytest, pytest-asyncio, uv.
 - **Le o brand kit**: the owner's; marks in `web/assets/brand/` are drawn from its geometry. `scripts/build_wordmark.py` outlines the wordmark (fontTools, uharfbuzz).
 - **Layout reference**: the H1DR4 partner page (h1dr4.dev/partners), found with the Taste Engine; pacing only, no code, colours or type taken.
 - **unslop** by Damir Sokolovsky (github.com/heydamir/unslop, CC BY 4.0): its audit list and copy pass guided the landing copy. No code used.
+
+## The launch film (`launch/temoin-launch.mp4`)
+
+- **Footage**: one Mixkit stock clip, "Man in his living room finishes packing a box" (Mixkit Stock Video Free
+  License, which allows YouTube and commercial use), with the spoken code and the action sound added.
+- **Music**: generated with ElevenLabs Music on the owner's account. **Voice**: OpenAI text-to-speech.
+- **Everything else** is drawn in HTML from the site's own CSS and the product's real verdict card, recorded frame by
+  frame.
+

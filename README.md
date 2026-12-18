@@ -42,7 +42,6 @@ it in one take saying a one-time code, GPT-6.3 Astra watches and listens to the 
 Name the exact object and place in the task ("the call button under the 18 sign", not "the button"): the action is
 checked against those words, so a vague task lets the wrong object or place pass.
 
-
 | Surface | Address |
 |---|---|
 | MCP (Streamable HTTP, no auth) | `https://temoin.dev/mcp` |
@@ -72,8 +71,8 @@ Deploys as one container (`Dockerfile`) with a volume for the clips and the SQLi
 
 The test set is real stock footage with the code and the action's sound added using ElevenLabs (`eval/SHOOT.md`, the
 protocol; `eval/manifest.json`, the labels). Latest run at production settings: 22 of 22 right, 0 false confirms.
-Every run is in `eval/results/` and every change to the set is logged in `eval/sealed.txt`. What it does not stop yet, and what comes next: [ROADMAP.md](ROADMAP.md). Treat the numbers as a pipeline test, not a field result. Payments, worker accounts, live video and
-more than three task types are designed, not built.
+Every run is in `eval/results/` and every change to the set is logged in `eval/sealed.txt`. Treat the numbers as a
+pipeline test, not a field result. What it does not stop yet, and what comes next: [ROADMAP.md](ROADMAP.md).
 
 ## Layout
 
@@ -83,6 +82,8 @@ more than three task types are designed, not built.
 | `web/` | Styles, scripts, fonts, brand marks, and `facts.json` (the launch facts the home page shows) |
 | `eval/` | The test protocol, labels, the seal and the runner |
 | `tests/` | The gate: round trip, refusals, the review's holes, discovery and A2A |
+| `scripts/` | `ship.sh` (deploy a commit and check it live), `build_wordmark.py` (the logo files) |
+| `launch/` | The launch film, the Product Hunt gallery and the social images |
 
 Agents working in this repo: read [AGENTS.md](AGENTS.md).
 

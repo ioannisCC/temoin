@@ -11,7 +11,7 @@ Challenge (Product Hunt): build Thu 17 Dec 15:45 → launch scheduled by Fri 18 
 
 | Path | What |
 |---|---|
-| `src/temoin/` | `mcp_server.py` (the two tools and `answer_tool`, the one call path), `discovery.py` (llms.txt, cards, A2A, robots), `service.py` (tasks, uploads, checks), `astra.py` (the only OpenAI port), `verdict.py` (the rules), `web.py` and `landing.py` (pages), `brand.py` (the seal-o). |
+| `src/temoin/` | `mcp_server.py` (the three tools and `answer_tool`, the one call path), `discovery.py` (llms.txt, cards, A2A, robots), `service.py` (tasks, uploads, checks), `astra.py` (the only OpenAI port), `verdict.py` (the rules), `web.py` and `landing.py` (pages), `brand.py` (the seal-o). |
 | `web/` | `assets/` (CSS, JS, fonts, brand marks) and `facts.json`: launch facts the home page shows; null means not measured. |
 | `eval/` | The test protocol (`SHOOT.md`), the manifest, the seal and the eval runner. Footage stays local (`footage/`, `sealed/`). |
 | `docs/refs/`, the brief, `PROJECT_LOG.md`, `scratch/` | Local only, never in git. Check a claim against its source before it carries a decision. |

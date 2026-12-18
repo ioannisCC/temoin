@@ -164,7 +164,7 @@
   }));
 })();
 
-// WebMCP: the two tools for a browser agent on this page (navigator.modelContext, Chrome's early preview). Nothing
+// WebMCP: the three tools for a browser agent on this page (navigator.modelContext, Chrome's early preview). Nothing
 // happens in a browser without it. Each call goes to this site's own MCP endpoint, the same path every client uses.
 (() => {
   "use strict";
