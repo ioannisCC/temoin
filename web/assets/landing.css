@@ -75,6 +75,8 @@ h3 { font: 600 20px/1.3 var(--sans); }
 .hero-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--col-gap); row-gap: 20px; align-items: end; }
 .hero h1 { grid-column: 1 / span 7; }
 .hero-side { grid-column: 9 / span 4; display: grid; gap: 28px; }
+.ph-badge { justify-self: start; line-height: 0; }
+.ph-badge img { display: block; }
 
 /* the band: the clip as nine scan lines, cut at the evidence second (driven by landing.js; this is the rest state) */
 .band { --p: 1; --head: 0; --head-o: 0; --r2: 0; --code: 1; --cut: 1; --line: 1; --dot: 1; --v: 1;

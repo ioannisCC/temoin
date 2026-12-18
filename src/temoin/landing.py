@@ -167,6 +167,13 @@ CODE_PANEL: Final = """<span class="dim">agent  </span>create_task("Drop the par
 def page(app: Temoin) -> str:
     f = facts()
     url = f"{app.cfg.public_url}/mcp"
+    ph = f.get("producthunt") or {}
+    ph_badge = (
+        f'      <a class="ph-badge" href="{e(ph["url"])}" target="_blank" rel="noopener noreferrer">'
+        f'<img alt="Témoin on Product Hunt" width="250" height="54" src="{e(ph["badge"])}"></a>\n'
+        if ph.get("url") and ph.get("badge")
+        else ""
+    )
     fakes = "".join(
         f'<li class="sig"><div class="sig-plot">{signature(code)}<span class="sig-label">{e(SIG_MARK[code][1])}</span></div>'
         f"<h3>{e(t)}</h3><p>{e(what)}</p>"
@@ -192,7 +199,7 @@ def page(app: Temoin) -> str:
     <h1 id="h1">A witness for the work your agent pays for</h1>
     <div class="hero-side">
       <p class="lede">Before your agent pays for work in the real world, Témoin checks the proof. One clip, one spoken code, a verdict to the second.</p>
-    </div>
+{ph_badge}    </div>
   </div>
   <figure class="band" id="band" aria-label="A clip read as nine scan lines. GPT-6.3 Astra reads the whole clip, then the two seconds around the drop. At 4.6 seconds the parcel is seen landing and heard, so the lines are cut there: confirmed.">
     <div class="band-top"><span class="band-task">Drop the parcel in the green bin</span><span class="band-status meta" aria-hidden="true">Read twice by GPT-6.3 Astra, 7 of 7 checks passed</span><button class="replay" type="button" hidden>Replay</button></div>

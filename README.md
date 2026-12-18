@@ -5,6 +5,10 @@
 <p align="center"><b>Checks real-world work happened before your agent pays.</b></p>
 
 <p align="center">
+  <a href="https://www.producthunt.com/products/temoin?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-temoin"><img alt="Témoin on Product Hunt" width="250" height="54" src="https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1368744&theme=light&t=1797570292556"></a>
+</p>
+
+<p align="center">
   <a href="https://temoin.dev">Live site</a> &nbsp;
   <a href="https://temoin.dev/llms.txt">llms.txt</a> &nbsp;
   <a href="https://youtu.be/53eQMlzJaxk">The launch film</a>

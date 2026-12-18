@@ -74,3 +74,6 @@ async def test_the_home_page_carries_search_tags_and_structured_data(tmp_path: P
         ld = html.split('<script type="application/ld+json">', 1)[1].split("</script>", 1)[0]
         assert json.loads(ld)["@type"] == "SoftwareApplication"
         assert isinstance(httpx.Headers(home.headers).get("content-security-policy"), str)
+        # The Product Hunt badge comes from web/facts.json, and the policy lets its one image host through
+        assert 'class="ph-badge"' in html and "post_id=1368744" in html
+        assert "img-src 'self' data: https://api.producthunt.com;" in home.headers["content-security-policy"]
