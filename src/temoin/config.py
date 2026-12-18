@@ -30,10 +30,10 @@ class Settings:
     max_clip_s: float = 30.0
     verify_timeout_s: float = 240.0
     max_reads: int = 10
-    max_input_tokens: int = 120_000
+    max_input_tokens: int = 200_000  # xhigh reads more: one tuning clip used 136k
     daily_checks: int = 60  # checks a day on the house key; a caller who sends their own key is not counted
     open_per_caller: int = 50  # open tasks one address may hold at once; ChatGPT and Claude users share a few addresses
-    reasoning: str = "medium"
+    reasoning: str = "xhigh"  # owner, 18 Dec: tune 13/14 at xhigh vs 12/14 at medium, both 0 false confirms; ~4x tokens
     openai_api_key: str | None = field(default=None, repr=False)
     commit: str | None = None
     sources: dict[str, str] = field(default_factory=dict, compare=False)
@@ -99,9 +99,9 @@ def from_env(env: dict[str, str] | None = None) -> Settings:
     model = _read(e, "TEMOIN_MODEL", src) or MODELS[0]
     if model not in MODELS:
         raise ConfigError(f"TEMOIN_MODEL must be one of: {', '.join(MODELS)}")
-    reasoning = _read(e, "TEMOIN_REASONING", src) or "medium"
-    if reasoning not in ("low", "medium", "high"):
-        raise ConfigError("TEMOIN_REASONING must be low, medium or high")
+    reasoning = _read(e, "TEMOIN_REASONING", src) or "xhigh"
+    if reasoning not in ("low", "medium", "high", "xhigh"):
+        raise ConfigError("TEMOIN_REASONING must be low, medium, high or xhigh")
     fixture_raw = _read(e, "TEMOIN_FIXTURE", src)
     return Settings(
         public_url=public_url,
@@ -113,7 +113,7 @@ def from_env(env: dict[str, str] | None = None) -> Settings:
         verify_timeout_s=_number(_read(e, "TEMOIN_VERIFY_TIMEOUT_S", src), "TEMOIN_VERIFY_TIMEOUT_S", 240, 20, 900),
         max_reads=int(_number(_read(e, "TEMOIN_MAX_READS", src), "TEMOIN_MAX_READS", 10, 1, 40)),
         max_input_tokens=int(
-            _number(_read(e, "TEMOIN_MAX_INPUT_TOKENS", src), "TEMOIN_MAX_INPUT_TOKENS", 120_000, 5_000, 1_000_000)
+            _number(_read(e, "TEMOIN_MAX_INPUT_TOKENS", src), "TEMOIN_MAX_INPUT_TOKENS", 200_000, 5_000, 1_000_000)
         ),
         reasoning=reasoning,
         daily_checks=int(_number(_read(e, "TEMOIN_DAILY_CHECKS", src), "TEMOIN_DAILY_CHECKS", 60, 1, 100_000)),

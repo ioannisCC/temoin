@@ -12,8 +12,8 @@
     "note": "Stock footage, a synthetic voice, sounds added by hand. The false confirm: a sheet of paper read as a flat carton. A bug in our test script broke two clips on the first run; tested again after the fix, the replay was caught by its code.",
     "after_fix": "2026-12-18T02:3xZ C1 and C8 re-run after the harness fix: C8 caught (wrong_code), C1 unverified (unsure)"
   },
-  "tokens_per_check": 15388,
-  "usd_per_check": 0.13,
+  "tokens_per_check": 62056,
+  "usd_per_check": 0.52,
   "tested_clients": [
     "ChatGPT",
     "Claude"
@@ -22,12 +22,11 @@
   "repo": "https://github.com/ioannisCC/temoin",
   "headline": {
     "figure": "0 false confirms",
-    "line": "On 22 test clips, latest run: every fake caught, 5 real takes asked to film again.",
+    "line": "On 22 test clips, latest run: every fake caught, 2 real takes asked to film again.",
     "note": "Stock footage, a synthetic voice, sounds added by hand. Every run is in the repo.",
     "runs": [
-      "eval/results/sealed-20261217T215946Z.json (blind, 6/8, 1 FC)",
-      "eval/results/tune-20261218T024110Z.json (12/14, 0 FC)",
-      "eval/results/sealed-20261218T024041Z.json (5/8, 0 FC)"
+      "eval/results/tune-20261218T025934Z.json (xhigh, 13/14, 0 FC)",
+      "eval/results/sealed-20261218T030213Z.json (xhigh, 7/8, 0 FC)"
     ]
   }
 }
