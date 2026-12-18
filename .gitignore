@@ -25,8 +25,3 @@ COMMIT
 # owner drops (brand kits, reference bundles): local only
 *.zip
 Témoin brand kit*.md
-
-# local only (owner, 18 Dec): brand build script, launch images, brand notes
-scripts/build_wordmark.py
-launch/
-web/assets/brand/README.md
