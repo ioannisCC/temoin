@@ -9,3 +9,5 @@ docs
 renders
 tests
 eval
+launch
+scripts/build_wordmark.py
