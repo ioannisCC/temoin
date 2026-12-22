@@ -32,6 +32,20 @@ What Témoin does not stop yet, and what comes next. Every item names the hole i
 - Signed capture from a native app (device attestation, content credentials) when the job is worth it.
 - Any task you can film, and live video.
 
+## A use case from launch feedback: agents that act when you can't
+
+Tasks someone wants done in private, or set up to happen after they die: you leave money and instructions, your
+agent carries them out later, hires someone for each job, and pays only if Témoin saw it happen. What that needs
+beyond today:
+
+- **Tasks planned far ahead:** create the task when the job is due, from instructions written months or years
+  earlier; the code is still drawn at that moment, so nothing can be filmed in advance.
+- **Private evidence:** the clip and the evidence page visible only to the agent that asked, and the clip deleted
+  once the verdict is final (today anyone with the task id can open the evidence page).
+- **A record that outlives a session:** the track record and every verdict kept as a durable receipt the agent, or
+  a person it answers to, can check later.
+- **Payment held by the agent, not Témoin:** Témoin stays the witness; the agent or its executor releases the money.
+
 ## Operations
 
 - Free checks on the house key are for launch day only: `TEMOIN_DAILY_CHECKS=0` from Saturday 19 December. After
