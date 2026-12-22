@@ -169,8 +169,8 @@ def page(app: Temoin) -> str:
     url = f"{app.cfg.public_url}/mcp"
     ph = f.get("producthunt") or {}
     ph_badge = (
-        f'      <a class="ph-badge" href="{e(ph["url"])}" target="_blank" rel="noopener noreferrer">'
-        f'<img alt="Témoin on Product Hunt" width="250" height="54" src="{e(ph["badge"])}"></a>\n'
+        f'<a class="ph-badge" href="{e(ph["url"])}" target="_blank" rel="noopener noreferrer">'
+        f'<img alt="Témoin on Product Hunt" width="180" height="39" src="{e(ph["badge"])}"></a>'
         if ph.get("url") and ph.get("badge")
         else ""
     )
@@ -199,7 +199,7 @@ def page(app: Temoin) -> str:
     <h1 id="h1">A witness for the work your agent pays for</h1>
     <div class="hero-side">
       <p class="lede">Before your agent pays for work in the real world, Témoin checks the proof. One clip, one spoken code, a verdict to the second.</p>
-{ph_badge}    </div>
+    </div>
   </div>
   <figure class="band" id="band" aria-label="A clip read as nine scan lines. GPT-6.3 Astra reads the whole clip, then the two seconds around the drop. At 4.6 seconds the parcel is seen landing and heard, so the lines are cut there: confirmed.">
     <div class="band-top"><span class="band-task">Drop the parcel in the green bin</span><span class="band-status meta" aria-hidden="true">Read twice by GPT-6.3 Astra, 7 of 7 checks passed</span><button class="replay" type="button" hidden>Replay</button></div>
@@ -311,7 +311,7 @@ def page(app: Temoin) -> str:
 </main>
 <footer class="footer wrap">
   <a href="/" class="home-link">{wordmark("foot", small=True)}</a>
-  <span class="footer-links"><a href="/llms.txt">llms.txt</a><a href="{repo}">GitHub</a><span>Built with GPT-6.3 Astra</span></span>
+  <span class="footer-links"><a href="/llms.txt">llms.txt</a><a href="{repo}">GitHub</a><span>Built with GPT-6.3 Astra</span>{ph_badge}</span>
 </footer>"""
 
 

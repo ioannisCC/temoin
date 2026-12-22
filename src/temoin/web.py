@@ -25,7 +25,7 @@ from temoin.log import emit
 from temoin.service import UPLOAD_TEXT, Temoin, UploadRefusal
 
 WEB: Final = Path(__file__).resolve().parents[2] / "web"
-ASSET_V: Final = "19"  # bump on every visible change: new bytes, new URL
+ASSET_V: Final = "20"  # bump on every visible change: new bytes, new URL
 
 CSP: Final = (
     "default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: https://api.producthunt.com; font-src 'self'; "
